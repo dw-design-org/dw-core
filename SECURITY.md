@@ -10,7 +10,7 @@
 
 Please **do not open public GitHub issues** for security vulnerabilities.
 
-- Report vulnerabilities privately via GitHub Private Vulnerability Reporting on the repository **Security** tab (final security contact address will be published with the public release).
+- Report vulnerabilities privately via GitHub Private Vulnerability Reporting on the repository **Security** tab.
 - Please include exact reproduction steps, policy/config snippet, affected version, and impact assessment.
 - Initial acknowledgment target: within 72 hours.
 

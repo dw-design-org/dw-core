@@ -1,58 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="DW Core — Intelligence under control">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="DW Core — Intelligence under control. Sovereign governance and control layer for AI agents.">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0B0C0D"/>
-      <stop offset="100%" stop-color="#111316"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#C6FF3D" stop-opacity="0.10"/>
+    <pattern id="core-dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="2" height="2" fill="#A4AAA7" fill-opacity="0.14"/>
+    </pattern>
+    <radialGradient id="core-glow" cx="76%" cy="40%" r="52%">
+      <stop offset="0%" stop-color="#C6FF3D" stop-opacity="0.11"/>
       <stop offset="100%" stop-color="#C6FF3D" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
-  <rect width="1200" height="320" rx="16" fill="url(#bg)" stroke="#23272B" stroke-width="1.5"/>
-  <rect width="1200" height="320" rx="16" fill="url(#glow)"/>
+  <rect width="1200" height="300" rx="14" fill="#0B0C0D" stroke="#262B31" stroke-width="1.5"/>
+  <rect width="1200" height="300" rx="14" fill="url(#core-dots)"/>
+  <rect width="1200" height="300" rx="14" fill="url(#core-glow)"/>
 
-  <!-- Subtle architectural grid lines -->
-  <g stroke="#181B1F" stroke-width="1">
-    <line x1="0" y1="74" x2="1200" y2="74"/>
-    <line x1="80" y1="0" x2="80" y2="320"/>
-    <line x1="1120" y1="0" x2="1120" y2="320"/>
+  <!-- Swiss hairlines -->
+  <g stroke="#1D2126" stroke-width="1">
+    <line x1="0" y1="62" x2="1200" y2="62"/>
+    <line x1="72" y1="0" x2="72" y2="300"/>
+    <line x1="1128" y1="0" x2="1128" y2="300"/>
   </g>
 
   <!-- Top bar brand -->
-  <g transform="translate(80, 46)">
-    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="1.2">DW</text>
-    <rect x="42" y="-13" width="8" height="8" rx="1" fill="#C6FF3D"/>
-    <text x="58" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="1.2">CORE</text>
-    <text x="1040" y="0" text-anchor="end" fill="#6B7280" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" letter-spacing="1.5">BY DW DESIGN</text>
+  <g transform="translate(92, 40)">
+    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="22" font-weight="800" letter-spacing="1.2">DW</text>
+    <rect x="44" y="-14" width="9" height="9" rx="1.5" fill="#C6FF3D"/>
+    <text x="61" y="0" fill="#FFFFFF" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="22" font-weight="700" letter-spacing="1.4">CORE</text>
+    <text x="1016" y="-2" text-anchor="end" fill="#8A908D" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600" letter-spacing="1.8">BY DW DESIGN · TRUST IS AN ARCHITECTURE</text>
   </g>
 
   <!-- Hero title & subtitle -->
-  <g transform="translate(80, 148)">
-    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="46" font-weight="800" letter-spacing="-0.8">Intelligence under control.</text>
-    <text x="0" y="42" fill="#A1A1AA" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="21" font-weight="400">The sovereign governance layer for AI agents.</text>
+  <g transform="translate(92, 134)">
+    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="46" font-weight="800" letter-spacing="-0.8">Intelligence under control.</text>
+    <text x="0" y="38" fill="#A4AAA7" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="19" font-weight="400">Sovereign governance &amp; control layer between AI agents and MCP tools.</text>
   </g>
 
-  <!-- Lime accent rule + status pills -->
-  <g transform="translate(80, 238)">
+  <!-- Geometric shield mark on right -->
+  <g transform="translate(996, 102)" fill="none" stroke="#C6FF3D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">
+    <path d="M56 6 L102 24 V58 C102 88 82 110 56 120 C30 110 10 88 10 58 V24 Z" fill="#12180D"/>
+    <polyline points="38 62 52 76 76 48"/>
+  </g>
+
+  <!-- Lime rule + metadata pills -->
+  <g transform="translate(92, 214)">
     <rect x="0" y="0" width="44" height="3" rx="1.5" fill="#C6FF3D"/>
+    <g transform="translate(0, 18)" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="600" letter-spacing="0.8">
+      <rect x="0" y="0" width="134" height="28" rx="6" fill="#13190C" stroke="#C6FF3D" stroke-opacity="0.5"/>
+      <text x="67" y="18" text-anchor="middle" fill="#C6FF3D">SELF-HOSTED</text>
 
-    <g transform="translate(0, 20)" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" letter-spacing="0.8">
-      <rect x="0" y="0" width="112" height="28" rx="6" fill="#12170D" stroke="#C6FF3D" stroke-opacity="0.55"/>
-      <text x="56" y="18" text-anchor="middle" fill="#C6FF3D">OPEN SOURCE</text>
+      <rect x="146" y="0" width="152" height="28" rx="6" fill="#13190C" stroke="#C6FF3D" stroke-opacity="0.5"/>
+      <text x="222" y="18" text-anchor="middle" fill="#C6FF3D">STDIO &amp; HTTPS</text>
 
-      <rect x="124" y="0" width="106" height="28" rx="6" fill="#12170D" stroke="#C6FF3D" stroke-opacity="0.55"/>
-      <text x="177" y="18" text-anchor="middle" fill="#C6FF3D">APACHE-2.0</text>
+      <rect x="310" y="0" width="124" height="28" rx="6" fill="#13190C" stroke="#C6FF3D" stroke-opacity="0.5"/>
+      <text x="372" y="18" text-anchor="middle" fill="#C6FF3D">APACHE-2.0</text>
 
-      <rect x="242" y="0" width="116" height="28" rx="6" fill="#12170D" stroke="#C6FF3D" stroke-opacity="0.55"/>
-      <text x="300" y="18" text-anchor="middle" fill="#C6FF3D">SELF-HOSTED</text>
+      <rect x="446" y="0" width="128" height="28" rx="6" fill="#13190C" stroke="#C6FF3D" stroke-opacity="0.5"/>
+      <text x="510" y="18" text-anchor="middle" fill="#C6FF3D">V0.1 ALPHA</text>
 
-      <rect x="370" y="0" width="64" height="28" rx="6" fill="#12170D" stroke="#C6FF3D" stroke-opacity="0.55"/>
-      <text x="402" y="18" text-anchor="middle" fill="#C6FF3D">MCP</text>
-
-      <rect x="446" y="0" width="106" height="28" rx="6" fill="#12170D" stroke="#C6FF3D" stroke-opacity="0.55"/>
-      <text x="499" y="18" text-anchor="middle" fill="#C6FF3D">V0.1 ALPHA</text>
+      <rect x="586" y="0" width="142" height="28" rx="6" fill="#14171A" stroke="#3A414A"/>
+      <text x="657" y="18" text-anchor="middle" fill="#D1D5DB">PYTHON &gt;= 3.11</text>
     </g>
   </g>
 </svg>

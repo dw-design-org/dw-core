@@ -1,34 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="DW Core — Trust is an architecture">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="DW Core — Intelligence under control">
   <defs>
-    <radialGradient id="spglow" cx="78%" cy="32%" r="48%">
+    <pattern id="sp-dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="2" height="2" fill="#A4AAA7" fill-opacity="0.14"/>
+    </pattern>
+    <radialGradient id="spglow" cx="80%" cy="32%" r="48%">
       <stop offset="0%" stop-color="#C6FF3D" stop-opacity="0.14"/>
       <stop offset="100%" stop-color="#C6FF3D" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1280" height="640" fill="#0B0C0D"/>
+  <rect width="1280" height="640" fill="url(#sp-dots)"/>
   <rect width="1280" height="640" fill="url(#spglow)"/>
 
-  <!-- Subtle architectural frame -->
-  <rect x="48" y="48" width="1184" height="544" rx="20" fill="none" stroke="#23272B" stroke-width="1.5"/>
+  <rect x="44" y="44" width="1192" height="552" rx="18" fill="none" stroke="#262B31" stroke-width="1.5"/>
 
   <!-- Top brand mark -->
-  <g transform="translate(110, 130)">
-    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="1.5">DW</text>
-    <rect x="56" y="-18" width="10" height="10" rx="1.5" fill="#C6FF3D"/>
-    <text x="76" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="1.5">CORE</text>
+  <g transform="translate(100, 118)">
+    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="30" font-weight="800" letter-spacing="1.4">DW</text>
+    <rect x="58" y="-19" width="11" height="11" rx="1.5" fill="#C6FF3D"/>
+    <text x="79" y="0" fill="#FFFFFF" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="30" font-weight="700" letter-spacing="1.4">CORE</text>
+    <text x="1080" y="-2" text-anchor="end" fill="#8A908D" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="15" font-weight="600" letter-spacing="2">BY DW DESIGN · TRUST IS AN ARCHITECTURE</text>
   </g>
 
-  <!-- Main social lockup -->
-  <g transform="translate(110, 260)">
-    <text x="0" y="0" fill="#C6FF3D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="700" letter-spacing="2.2">OPEN SOURCE / V0.1 ALPHA</text>
-    <text x="0" y="88" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="72" font-weight="800" letter-spacing="-1.5">Trust is an architecture.</text>
-    <rect x="0" y="132" width="110" height="6" rx="2" fill="#C6FF3D"/>
-    <text x="0" y="192" fill="#9CA3AF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="1.4">DW CORE — BY DW DESIGN</text>
+  <!-- Main lockup -->
+  <g transform="translate(100, 224)">
+    <text x="0" y="0" fill="#C6FF3D" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="19" font-weight="700" letter-spacing="2">OPEN SOURCE · V0.1 ALPHA · APACHE-2.0</text>
+    <text x="0" y="76" fill="#FFFFFF" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="58" font-weight="800" letter-spacing="-1.2">Intelligence under control.</text>
+    <text x="0" y="124" fill="#A4AAA7" font-family="Inter, 'Segoe UI', 'DejaVu Sans', sans-serif" font-size="24" font-weight="400">Sovereign governance &amp; control layer for AI agents.</text>
+    <rect x="0" y="156" width="96" height="5" rx="2" fill="#C6FF3D"/>
   </g>
 
-  <!-- Geometric shield emblem on the right -->
-  <g transform="translate(970, 195)" fill="none" stroke="#C6FF3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
-    <path d="M90 10 L164 40 V96 C164 146 132 182 90 198 C48 182 16 146 16 96 V40 Z"/>
-    <polyline points="58 104 82 128 124 80"/>
+  <!-- Six Pillars hairline strip -->
+  <g transform="translate(100, 444)" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="600">
+    <rect x="0" y="0" width="166" height="44" rx="8" fill="#131618" stroke="#2D333B"/>
+    <text x="83" y="27" text-anchor="middle" fill="#E6EDF3">Policy Guard</text>
+
+    <rect x="180" y="0" width="176" height="44" rx="8" fill="#131618" stroke="#2D333B"/>
+    <text x="268" y="27" text-anchor="middle" fill="#E6EDF3">Human Approval</text>
+
+    <rect x="370" y="0" width="176" height="44" rx="8" fill="#131618" stroke="#2D333B"/>
+    <text x="458" y="27" text-anchor="middle" fill="#E6EDF3">Flight Recorder</text>
+
+    <rect x="560" y="0" width="186" height="44" rx="8" fill="#131618" stroke="#2D333B"/>
+    <text x="653" y="27" text-anchor="middle" fill="#E6EDF3">Registry &amp; Pin</text>
+
+    <rect x="760" y="0" width="154" height="44" rx="8" fill="#131618" stroke="#2D333B"/>
+    <text x="837" y="27" text-anchor="middle" fill="#E6EDF3">Shadow Mode</text>
+
+    <rect x="928" y="0" width="152" height="44" rx="8" fill="#131618" stroke="#2D333B"/>
+    <text x="1004" y="27" text-anchor="middle" fill="#E6EDF3">Policy Replay</text>
+  </g>
+
+  <text x="100" y="544" fill="#8A908D" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="16">pip install dw-mcp-core  ·  ghcr.io/dw-design-org/dw-core</text>
+
+  <!-- Geometric shield emblem -->
+  <g transform="translate(1036, 174)" fill="none" stroke="#C6FF3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <path d="M84 10 L152 38 V90 C152 136 122 170 84 184 C46 170 16 136 16 90 V38 Z" fill="#12180D"/>
+    <polyline points="54 96 76 118 116 74"/>
   </g>
 </svg>

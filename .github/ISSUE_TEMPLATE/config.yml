@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/dw-design-org/dw-core/security/advisories/new
+    about: Please report security vulnerabilities privately via GitHub Private Vulnerability Reporting.
+  - name: Standalone Kernel (dw-mcp-guard)
+    url: https://github.com/dw-design-org/dw-mcp-guard
+    about: Issues specific to the standalone zero-dependency library belong in dw-mcp-guard.

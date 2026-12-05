@@ -1,62 +1,128 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="DW Core — Intelligence under control" width="100%"/>
+  <img src="assets/banner.svg" alt="DW Core — Intelligence under control. Sovereign governance and control layer for AI agents." width="100%"/>
   <br/><br/>
   <a href="https://github.com/dw-design-org/dw-core/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/dw-design-org/dw-core/ci.yml?branch=main&style=flat-square&label=CI&color=C6FF3D&labelColor=0B0C0D" alt="CI"/>
+    <img src="https://img.shields.io/github/actions/workflow/status/dw-design-org/dw-core/ci.yml?branch=main&style=flat-square&label=CI&color=C6FF3D&labelColor=0B0C0D" alt="CI Status"/>
   </a>
   <a href="https://pypi.org/project/dw-mcp-core/">
-    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.0a2%20(Alpha)-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core"/>
+    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.0a2-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core 0.1.0a2"/>
   </a>
-  <img src="https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13%20|%203.14-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/license-Apache--2.0-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Apache-2.0"/>
-  <img src="https://img.shields.io/badge/runtime-stdlib%20%2B%20dw--mcp--guard-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="Minimal Core"/>
+  <a href="https://github.com/dw-design-org/dw-core/pkgs/container/dw-core">
+    <img src="https://img.shields.io/badge/GHCR-0.1.0a2-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="GHCR Image 0.1.0a2"/>
+  </a>
+  <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Python 3.11 to 3.14"/>
+  <img src="https://img.shields.io/badge/status-V0.1%20Alpha-FFB547?style=flat-square&labelColor=0B0C0D" alt="Status V0.1 Alpha"/>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-Apache--2.0-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Apache-2.0 License"/>
+  </a>
+  <br/><br/>
+  <a href="#dw-core-at-a-glance">At a Glance</a> ·
+  <a href="#the-six-pillars">Six Pillars</a> ·
+  <a href="#dw-core-in-action">In Action</a> ·
+  <a href="#2-minute-quickstart">Quickstart</a> ·
+  <a href="#technical-documentation">Docs &amp; Diagrams</a> ·
+  <a href="#known-v01-alpha-limits">V0.1 Limits</a> ·
+  <a href="SECURITY.md">Security</a>
 </div>
 
-<br/>
+---
 
-**DW CORE** is a sovereign, self-hosted **governance and control layer** for AI agents — **not an agent orchestrator**.
+**DW Core** is a sovereign, self-hosted **governance and control layer** for AI agents — **not an agent orchestrator, not an LLM, and not a dumb reverse proxy**.
 
-It sits deterministically between any MCP-compatible AI client (Claude Code, Cursor, Codex, custom agents) and your upstream MCP servers (`stdio` and Streamable HTTP/TLS), enforcing declarative policy, cryptographic human-in-the-loop approval, tool definition pinning, and tamper-evident execution logs without binding you to any LLM vendor.
+It sits deterministically between any MCP-compatible AI client (Claude Desktop, Claude Code, Cursor, Codex, custom agents) and your upstream MCP servers (`stdio` and Streamable HTTPS), enforcing declarative policy, cryptographic human approval, pinned tool definitions, and tamper-evident audit logs without binding you to any model vendor.
+
+---
+
+## DW Core at a Glance
 
 <div align="center">
-  <img src="assets/architecture.svg" alt="DW Core Architecture — Connect. Govern. Trust." width="100%"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/at-a-glance-dark.svg"/>
+    <source media="(prefers-color-scheme: light)" srcset="assets/at-a-glance-light.svg"/>
+    <img src="assets/at-a-glance-dark.svg" alt="DW Core at a Glance — Trust Boundary Architecture between AI Agents and Upstream MCP Servers" width="100%"/>
+  </picture>
 </div>
+
+| Why DW Core? | Without a Trust Boundary | With DW Core |
+|---|---|---|
+| **Prompt safety vs. enforcement** | System prompts ask the model not to delete data | `destructive`, `egress`, and `unknown` tools can **never** be configured as `allow` |
+| **Sensitive actions** | Agent executes writes directly or relies on in-context confirmation | Out-of-band **DW Approve** binds client, args, tool hash, rule, and policy hash for **single-use** execution |
+| **Upstream tool drift** | Silent schema or description changes can inject instructions ("rug-pull") | Startup canonical SHA-256 pinning quarantines drifted or injection-flagged definitions |
+| **Policy rollout** | Blind rule changes break workflows or leave gaps | Time-bounded **Shadow Mode** (`<= 30d`) + offline **Policy Replay** against recorded ledger calls |
+| **Supply chain** | Heavy runtime dependency trees | Core depends **only** on Python `>= 3.11` stdlib + [`dw-mcp-guard`](https://github.com/dw-design-org/dw-mcp-guard) (`ADR-02 / ADR-30`) |
 
 ---
 
 ## The Six Pillars
 
-| Pillar | What It Enforces |
-|---|---|
-| **Policy Guard** | Re-reads declarative TOML policy on every `tools/call` via a fail-closed `PolicyReloader`. `destructive`, `egress`, and `unknown` tools can never be configured as `allow`. |
-| **Human Approval** | Single-use out-of-band HITL (`dw-approve-ui`) binding `(client, call_fingerprint, tool_definition_hash, matched_rule, policy_hash)`. Self-approval is disabled by default; payloads > 32 KiB require explicit truncated-payload confirmation. |
-| **Flight Recorder** | Append-only SHA-256 hash-chained SQLite `events` ledger with transactional HITL audit (`BEGIN IMMEDIATE`) and external anchor verification (`dwcore audit verify --anchor-seq ... --anchor-hash ...`). |
-| **Registry & Pinning** | Canonical SHA-256 pinning over `name`, `title`, `description`, `inputSchema`, and `outputSchema`. Automatically quarantines drifted tools, new unapproved tools, injection-like descriptions, and schemas deeper than 20 levels. |
-| **Shadow Mode** | Time-bounded observation (`shadow_until`, max 30 days) with automatic fallback to `enforce` on expiry — while preserving absolute `ToolClass.DESTRUCTIVE` protection, `OutputGuard`, `CaMeL-lite`, and `Registry` quarantine. |
-| **Policy Replay** | Deterministic offline policy impact simulation against recorded ledger calls (`dwcore policy replay`), with exact `call_id` deduplication, zero business-argument leakage, and factual coverage metrics. |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/six-pillars-dark.svg"/>
+    <source media="(prefers-color-scheme: light)" srcset="assets/six-pillars-light.svg"/>
+    <img src="assets/six-pillars-dark.svg" alt="The Six Pillars of DW Core" width="100%"/>
+  </picture>
+</div>
+
+| Pillar | What It Enforces | Deep Dive |
+|---|---|---|
+| **Policy Guard** | Re-reads declarative TOML policy on every `tools/call` via a fail-closed `PolicyReloader`. Most restrictive decision wins; `destructive`, `egress`, and `unknown` can never be `allow`. | [Architecture & Call Path](docs/architecture.md) |
+| **Human Approval** | Single-use out-of-band HITL (`dw-approve-ui` or CLI) binding `(client, call_fingerprint, tool_definition_hash, matched_rule, policy_hash)`. Self-approval disabled by default; payloads > 32 KiB require explicit truncated-payload confirmation. | [HITL & Resilience](docs/hitl-and-resilience.md) |
+| **Flight Recorder** | Append-only SHA-256 hash-chained SQLite `events` ledger with transactional HITL audit (`BEGIN IMMEDIATE`) and external anchor verification (`dwcore audit verify --anchor-seq ... --anchor-hash ...`). | [Registry & Ledger](docs/registry-and-ledger.md) |
+| **Registry & Pinning** | Canonical SHA-256 pinning over `name`, `title`, `description`, `inputSchema`, and `outputSchema`. Quarantines drifted tools, new unapproved tools, injection-like descriptions, and schemas deeper than 20 levels. | [Registry & Ledger](docs/registry-and-ledger.md) |
+| **Shadow Mode** | Time-bounded observation (`shadow_until`, max 30 days) with automatic fallback to `enforce` on expiry — while keeping `ToolClass.DESTRUCTIVE`, `OutputGuard`, `CaMeL-lite`, and `Registry` quarantine active. | [Shadow Mode & Policy Replay](docs/shadow-and-replay.md) |
+| **Policy Replay** | Deterministic offline policy impact simulation against recorded ledger calls (`dwcore policy replay`), with exact `call_id` deduplication, zero business-argument leakage, and explicit unseen-rule coverage metrics. | [Shadow Mode & Policy Replay](docs/shadow-and-replay.md) |
 
 ---
 
-## Design Philosophy
+## DW Core in Action
 
-- **Sovereignty & Self-Hosted**: Runs locally in `stdio` or behind your own HTTPS/TLS boundary (`--trusted-proxies` CIDR-aware). Zero SaaS telemetry, zero external control plane.
-- **Determinism over Prompts**: Safety invariants live in policy rules, cryptographic bindings, and deterministic guards — not system prompt wishes.
-- **LLM-Agnostic**: Works in front of any model or host that speaks Model Context Protocol (`2024-11-05` to `2025-06-18` + `oneOf` `outputSchema` compatibility).
-- **Technical Sobriety (`ADR-02 / ADR-30`)**: Core runtime depends **only on Python >= 3.11 standard library plus `dw-mcp-guard >= 1.3.4`**. Optional integrations hook strictly through standard-library `entry_points(group="dw_core.hooks")`.
+### 1. Single-Use Human Approval & Hash-Chained Audit
+
+<div align="center">
+  <img src="assets/demo-hitl-flow.svg" alt="DW Core terminal walkthrough showing HITL approval suspension, CLI approval, single-use replay, and ledger verification" width="100%"/>
+</div>
+
+### 2. Out-of-Band Review in DW Approve UI
+
+`dwcore approve-ui run` serves a zero-JavaScript, strict-CSP (`default-src 'none'`), `scrypt`-authenticated web interface where human operators inspect masked arguments and `CaMeL-lite` taint provenance before approving or denying a pending request:
+
+<div align="center">
+  <img src="assets/dw-approve-ui.png" alt="DW Approve UI reviewing a pending crm.export_contacts egress request with untrusted provenance warning and redacted secrets" width="760"/>
+</div>
+
+<details>
+<summary>Inspect synthetic CLI outputs for <code>dwcore policy replay</code> and <code>dwcore audit verify</code></summary>
+
+```text
+$ dwcore policy replay candidate-policy.toml --ledger ~/.local/state/dw-core/ledger.sqlite3
+Replayed 14 recorded call(s) against candidate-policy.toml
+  coverage  : 4 distinct tool(s) replayed; 1/5 explicit rule(s) unseen in ledger
+  decisions : {'allow': 9, 'approval': 4, 'deny': 1}
+  deltas    : 2 call(s) changed decision
+  unseen    : crm/export_contacts
+    - seq=6 notes/create_note: allow -> approval
+    - seq=11 notes/delete_note: approval -> deny
+
+$ dwcore audit verify --ledger ~/.local/state/dw-core/ledger.sqlite3 --anchor-seq 12 --anchor-hash 7e4a...91c2
+OK: verified 18 event(s)
+```
+
+</details>
 
 ---
 
 ## Install
 
 ```bash
-# PyPI distribution name is `dw-mcp-core` (provides the `dwcore` CLI and imports as `dw_core`)
+# Install from PyPI (distribution `dw-mcp-core` provides CLI `dwcore` and import `dw_core`)
 pip install dw-mcp-core==0.1.0a2
 
-# Or run via container image (GHCR)
+# Or run the attested container image from GHCR
 docker run --rm ghcr.io/dw-design-org/dw-core:0.1.0a2 version
 ```
 
-> **Package naming note**: Install from PyPI using `pip install dw-mcp-core` (the unrelated PyPI package `dw-core` belongs to a different project and also uses a `dw_core` module namespace — do not install both into the same Python environment).
+> [!NOTE]
+> **Package naming**: Install from PyPI using `pip install dw-mcp-core`. An unrelated PyPI package named `dw-core` belongs to a different project and also uses a `dw_core` module namespace — do not install both into the same Python environment.
 
 ---
 
@@ -68,7 +134,7 @@ docker run --rm ghcr.io/dw-design-org/dw-core:0.1.0a2 version
 dwcore wrap --mode shadow --shadow-days 7 -- npx -y @modelcontextprotocol/server-filesystem /tmp
 ```
 
-### 2. Import an existing Claude / Cursor config & validate
+### 2. Import an existing Claude or Cursor config & validate
 
 ```bash
 dwcore init --from-claude --mode shadow --shadow-days 7 --out policy.toml
@@ -99,23 +165,52 @@ dwcore policy replay candidate-policy.toml --ledger ~/.local/state/dw-core/ledge
 dwcore audit verify --ledger ~/.local/state/dw-core/ledger.sqlite3
 ```
 
+See the [Integration Guide](docs/integration-guide.md) for Docker Compose (`examples/docker-compose.yml`), `systemd` (`examples/dw-approve.service`), reverse-proxy CIDR configuration, and `dw_core.hooks` extension points.
+
+---
+
+## Technical Documentation
+
+Detailed architecture, native GitHub Mermaid sequence/state diagrams, and deployment guides live in [`docs/`](docs/):
+
+| Document | Focus & Diagrams Included |
+|---|---|
+| [**Architecture & Call Path**](docs/architecture.md) | Global trust-boundary flowchart, complete `tools/call` execution lifecycle, `ADR-02` stdlib sobriety, `dw_core.hooks` |
+| [**HITL & Resilience**](docs/hitl-and-resilience.md) | Full HITL sequence diagram (suspend, bind, approve, replay, 1-shot consume, deny/expire), indeterminate execution & post-dispatch audit failures |
+| [**Registry & Flight Recorder**](docs/registry-and-ledger.md) | Registry pinning state machine (`PINNED` / `QUARANTINED`), SQLite hash-chain structure, external anchor scope |
+| [**Shadow Mode & Policy Replay**](docs/shadow-and-replay.md) | Prospective Shadow vs. retrospective Replay workflow, side-effect boundaries, `call_id` deduplication |
+| [**Security Assurance & Threat Model**](docs/security-assurance.md) | Trust boundaries, guarantees matrix mapped to 43 automated tests, adversarial dogfooding methodology, V0.1 trade-offs |
+| [**Integration Guide**](docs/integration-guide.md) | Claude, Cursor, Streamable HTTPS behind reverse proxies, Docker Compose, `systemd`, custom hooks |
+
+---
+
+## Supply Chain & Build Provenance
+
+Official `dw-mcp-core` PyPI distributions (`0.1.0a2`) and `ghcr.io/dw-design-org/dw-core` container images are built in GitHub Actions via **PyPI Trusted Publishing (OIDC)** and signed with **GitHub Artifact Build Provenance Attestations** (`actions/attest-build-provenance@v2`).
+
+Build provenance verifies *where and how* an artifact was built from this repository; it is **not** a third-party security certification. See [Security Assurance](docs/security-assurance.md) for what is verified by tests versus what depends on host deployment controls.
+
 ---
 
 ## Known V0.1 Alpha Limits
 
-DW Core V0.1 Alpha states its boundaries openly so operators can deploy with accurate expectations:
+> [!WARNING]
+> **DW Core `0.1.0a2` is an Alpha release.** Review these documented boundaries before deploying against production systems.
 
-- **CaMeL-lite fail-closed without HITL override**: Reading a tainted or injection-flagged document can block subsequent legitimate writes that share context tokens (such as working directory or topic terms) with no HITL override in V0.1. Guarded human escalation is the top strategic priority for V0.2.
-- **Registry drift checked at startup**: Tool definitions are pinned and verified on `Gateway.start()`. There is no mid-session revalidation in persistent HTTP mode in V0.1; unknown tools are Trust-On-First-Use (TOFU) on initial startup, and pinning verifies declared JSON metadata/schemas rather than hidden upstream runtime behavior.
-- **In-memory taint state**: Session taint is held in memory per `client_id` with TTL (persists across HTTP reconnects while the server runs; process-scoped in `stdio`).
-- **Audit ledger & `audit verify` scope**: `dwcore audit verify` validates the full `events` SHA-256 chain and cross-checks `requests.status`, `requests.decided_by`, and missing/deleted `requests` rows. Validity-affecting columns `requests.binding` and `requests.expires_at` are **not** included in the chained `events` table: even with external anchoring of `events`, direct local SQLite tampering of `requests.binding` or `requests.expires_at` is not detected by `dwcore audit verify` (both remain enforced at runtime on `consume()`). External anchoring only protects the `events` hash chain against local history rewriting under root or the same OS UID.
-- **Post-dispatch ledger failure & indeterminate execution**: If the ledger fails after dispatching a call upstream, or if the upstream crashes or times out mid-mutation, DW Core halts with `AUDIT FAILURE AFTER DISPATCH` / `upstream_indeterminate` and never auto-retries.
-- **Policy rollback (`A → B → A`)**: Without a `policy_epoch` counter (planned for V0.2), an unexpired approval created under policy hash `H_A` (default 10-minute TTL) becomes valid again if policy reverts strictly to `H_A` before expiration.
+| Area | Documented V0.1 Alpha Boundary |
+|---|---|
+| **CaMeL-lite taint override** | Reading a tainted or injection-flagged output can block subsequent legitimate writes sharing context tokens with **no HITL override** in V0.1 (planned for V0.2). |
+| **Registry drift timing** | Tool definitions are pinned and verified at `Gateway.start()` (TOFU on initial run; no mid-session revalidation in persistent HTTP mode in V0.1). Pinning verifies declared metadata/schemas, not hidden runtime behavior. |
+| **In-memory taint state** | Session taint is held in memory per `client_id` with TTL (persists across HTTP reconnects while running; process-scoped in `stdio`). |
+| **Audit verify scope** | `dwcore audit verify` verifies the full `events` SHA-256 chain and cross-checks `requests.status`, `requests.decided_by`, and missing rows. `requests.binding` and `requests.expires_at` are enforced at runtime on `consume()` but are **not** stored in chained `events`. External anchoring is required to detect local history rewriting under root or the same OS UID. |
+| **Indeterminate execution** | Post-dispatch ledger failure or mid-mutation upstream timeout/crash halts with `AUDIT FAILURE AFTER DISPATCH` / `upstream_indeterminate` and never auto-retries. |
+| **Policy rollback (`A → B → A`)** | Without a `policy_epoch` counter (planned for V0.2), an unexpired approval created under policy hash `H_A` (default 10m execution TTL) becomes valid again if policy reverts strictly to `H_A` before expiration. |
 
 ---
 
-## Companion Library & Security
+## Companion Library, Contributing & License
 
-- Security runtime kernel: [**`dw-mcp-guard`**](https://github.com/dw-design-org/dw-mcp-guard) (standalone zero-dependency Python library, `>= 1.3.4`).
-- Vulnerability reporting & full trust model: [SECURITY.md](SECURITY.md).
-- License: **Apache-2.0** — see [LICENSE](LICENSE).
+- **Security Runtime Kernel**: [**dw-mcp-guard**](https://github.com/dw-design-org/dw-mcp-guard) (`>= 1.3.4`, zero external dependencies).
+- **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- **Vulnerability Reporting & Trust Model**: See [SECURITY.md](SECURITY.md) (use GitHub Private Vulnerability Reporting).
+- **License**: **Apache-2.0** — see [LICENSE](LICENSE).

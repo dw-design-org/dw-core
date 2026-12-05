@@ -1,0 +1,32 @@
+name: Feature or enhancement request
+description: Propose an improvement to DW Core governance, CLI, or documentation
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe the governance, safety, or developer-experience gap you want to solve.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: How should this work while preserving ADR-02 (stdlib + dw-mcp-guard only) and fail-closed guarantees?
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Component area
+      options:
+        - Policy Guard
+        - Human Approval (HITL / DW Approve UI)
+        - Flight Recorder / Audit
+        - Registry & Pinning
+        - Shadow Mode / Policy Replay
+        - Documentation / DX
+    validations:
+      required: true

@@ -1,0 +1,41 @@
+name: Bug report
+description: Report unexpected behavior, policy/CLI regression, or documentation inaccuracy in DW Core
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue. For **security vulnerabilities**, please use **GitHub Private Vulnerability Reporting** on the Security tab instead of a public issue.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DW Core & Python versions
+      description: Output of `dwcore version` and `python3 --version`
+      placeholder: "dw-core 0.1.0a2 (dw-mcp-guard 1.3.4), Python 3.12"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction steps (sanitized)
+      description: Include a minimal sanitized policy snippet and command. Do NOT paste real tokens, secrets, or internal IPs.
+      render: bash
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I removed all tokens, secrets, and private hostnames/paths from this report.
+          required: true
+        - label: This is not a security vulnerability report.
+          required: true

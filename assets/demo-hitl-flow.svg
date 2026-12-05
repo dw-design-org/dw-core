@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 430" width="1080" height="430" role="img" aria-label="DW Core HITL approval and Flight Recorder verification terminal walkthrough">
+  <style>
+    .step { opacity: 1; animation: focusStep 10s infinite; }
+    .s1 { animation-delay: 0s; }
+    .s2 { animation-delay: 2.5s; }
+    .s3 { animation-delay: 5s; }
+    .s4 { animation-delay: 7.5s; }
+    .cursor { animation: blink 1.1s steps(2, start) infinite; }
+    @keyframes focusStep {
+      0%, 24% { opacity: 1; }
+      30%, 94% { opacity: 0.58; }
+      100% { opacity: 1; }
+    }
+    @keyframes blink {
+      to { opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .step, .cursor { animation: none; opacity: 1; }
+    }
+  </style>
+
+  <rect width="1080" height="430" rx="12" fill="#0B0C0D" stroke="#262B31" stroke-width="1.5"/>
+
+  <!-- Terminal Top Chrome -->
+  <rect width="1080" height="38" rx="12" fill="#15181C"/>
+  <rect y="26" width="1080" height="12" fill="#15181C"/>
+  <line x1="0" y1="38" x2="1080" y2="38" stroke="#262B31" stroke-width="1"/>
+  <circle cx="24" cy="19" r="5.5" fill="#FF7A6B"/>
+  <circle cx="42" cy="19" r="5.5" fill="#FFB547"/>
+  <circle cx="60" cy="19" r="5.5" fill="#C6FF3D"/>
+  <text x="540" y="23" text-anchor="middle" fill="#8A908D" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">dwcore · HITL single-use approval &amp; Flight Recorder audit</text>
+
+  <g transform="translate(28, 70)" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="13">
+    <!-- Step 1 -->
+    <g class="step s1">
+      <text x="0" y="0" fill="#8A908D">[1/4] AI agent invokes write tool via DW Core:</text>
+      <text x="0" y="22" fill="#FFFFFF">→ tools/call  notes__create_note  {"path": "quarterly/roadmap-v2.md"}</text>
+      <text x="0" y="44" fill="#FFB547">← HUMAN APPROVAL REQUIRED (operator) for notes/create_note: request R-9f3a81c2... Action NOT executed.</text>
+    </g>
+
+    <!-- Step 2 -->
+    <g class="step s2" transform="translate(0, 86)">
+      <text x="0" y="0" fill="#8A908D">[2/4] Human operator inspects masked args &amp; approves out-of-band (DW Approve UI / CLI):</text>
+      <text x="0" y="22" fill="#C6FF3D">$ dwcore requests approve R-9f3a81c2... --by alice --reason "reviewed roadmap diff"</text>
+      <text x="0" y="44" fill="#D1D5DB">✓ APPROVED (5-tuple binding locked, self-approval blocked, 10m execution TTL)</text>
+    </g>
+
+    <!-- Step 3 -->
+    <g class="step s3" transform="translate(0, 172)">
+      <text x="0" y="0" fill="#8A908D">[3/4] Agent replays exact same call (identical args &amp; policy hash):</text>
+      <text x="0" y="22" fill="#FFFFFF">→ tools/call  notes__create_note  {"path": "quarterly/roadmap-v2.md"}</text>
+      <text x="0" y="44" fill="#C6FF3D">← 200 OK (single-use approval consumed atomically · upstream executed once)</text>
+    </g>
+
+    <!-- Step 4 -->
+    <g class="step s4" transform="translate(0, 258)">
+      <text x="0" y="0" fill="#8A908D">[4/4] Operator verifies append-only Flight Recorder SHA-256 chain:</text>
+      <text x="0" y="22" fill="#C6FF3D">$ dwcore audit verify --ledger ~/.local/state/dw-core/ledger.sqlite3</text>
+      <text x="0" y="44" fill="#FFFFFF">OK: verified 4 event(s) (call_pending → request_approved → call_started → call_finished)</text>
+    </g>
+  </g>
+
+  <text x="28" y="406" fill="#6E7681" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="11">Synthetic demonstration of dw_core.proxy + dw_core.ledger · No external services required</text>
+</svg>
