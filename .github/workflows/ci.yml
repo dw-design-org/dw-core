@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dw-mcp-core and dw-mcp-guard from PyPI
+        run: |
+          python -m pip install --upgrade pip build
+          python -m pip install .
+      - name: Compile
+        run: python -m compileall -q dw_core tests
+      - name: Unit tests
+        run: python -W error::SyntaxWarning -m unittest discover -s tests -v
+      - name: Build sdist + wheel and inspect artifacts
+        run: |
+          python -m build --no-isolation
+          python - <<'PY'
+          import glob, zipfile
+          whl = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(whl).namelist()
+          assert not [n for n in names if n.endswith(".pyc")], "bytecode in wheel"
+          assert any(n.endswith("LICENSE") for n in names), "LICENSE missing from wheel"
+          assert any(n.endswith("SECURITY.md") for n in names), "SECURITY.md missing from wheel"
+          print(whl, "OK")
+          PY
+      - name: CLI smoke test
+        run: |
+          dwcore version
+          dwcore policy check examples/policy-example.toml

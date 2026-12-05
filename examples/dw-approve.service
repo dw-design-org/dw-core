@@ -1,0 +1,26 @@
+[Unit]
+Description=DW Approve — out-of-band MCP approval UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dw-core
+Group=dw-core
+ExecStart=/usr/local/bin/dwcore approve-ui run \
+  --ledger /var/lib/dw-core/ledger.sqlite3 \
+  --accounts /etc/dw-core/accounts.txt \
+  --host 127.0.0.1 \
+  --port 8770 \
+  --behind-https
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/dw-core
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

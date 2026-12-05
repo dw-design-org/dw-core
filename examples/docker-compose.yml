@@ -1,0 +1,68 @@
+# Example containerized deployment for DW Core (MCP gateway + DW Approve UI).
+# Provision /etc/dw-core/{policy.toml,tokens.json,accounts.txt} with chmod 0600 before starting.
+
+services:
+  dw-gateway:
+    build:
+      context: ..
+    image: dw-core:0.1.0a1
+    command:
+      - server
+      - /etc/dw-core/policy.toml
+      - --tokens
+      - /etc/dw-core/tokens.json
+      - --ledger
+      - /var/lib/dw-core/ledger.sqlite3
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8765"
+      - --behind-https
+      - --trusted-proxies
+      - 127.0.0.1,10.0.0.0/8
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - dw_state:/var/lib/dw-core
+      - ./config:/etc/dw-core:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  dw-approve-ui:
+    image: dw-core:0.1.0a1
+    depends_on:
+      - dw-gateway
+    command:
+      - approve-ui
+      - run
+      - --ledger
+      - /var/lib/dw-core/ledger.sqlite3
+      - --accounts
+      - /etc/dw-core/accounts.txt
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8770"
+      - --behind-https
+      - --trusted-proxies
+      - 127.0.0.1,10.0.0.0/8
+    ports:
+      - "127.0.0.1:8770:8770"
+    volumes:
+      - dw_state:/var/lib/dw-core
+      - ./config:/etc/dw-core:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  dw_state:

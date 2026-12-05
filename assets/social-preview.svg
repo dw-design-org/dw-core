@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="DW Core — Trust is an architecture">
+  <defs>
+    <radialGradient id="spglow" cx="78%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#C6FF3D" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#C6FF3D" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="640" fill="#0B0C0D"/>
+  <rect width="1280" height="640" fill="url(#spglow)"/>
+
+  <!-- Subtle architectural frame -->
+  <rect x="48" y="48" width="1184" height="544" rx="20" fill="none" stroke="#23272B" stroke-width="1.5"/>
+
+  <!-- Top brand mark -->
+  <g transform="translate(110, 130)">
+    <text x="0" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="1.5">DW</text>
+    <rect x="56" y="-18" width="10" height="10" rx="1.5" fill="#C6FF3D"/>
+    <text x="76" y="0" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="1.5">CORE</text>
+  </g>
+
+  <!-- Main social lockup -->
+  <g transform="translate(110, 260)">
+    <text x="0" y="0" fill="#C6FF3D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="700" letter-spacing="2.2">OPEN SOURCE / V0.1 ALPHA</text>
+    <text x="0" y="88" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="72" font-weight="800" letter-spacing="-1.5">Trust is an architecture.</text>
+    <rect x="0" y="132" width="110" height="6" rx="2" fill="#C6FF3D"/>
+    <text x="0" y="192" fill="#9CA3AF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="1.4">DW CORE — BY DW DESIGN</text>
+  </g>
+
+  <!-- Geometric shield emblem on the right -->
+  <g transform="translate(970, 195)" fill="none" stroke="#C6FF3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
+    <path d="M90 10 L164 40 V96 C164 146 132 182 90 198 C48 182 16 146 16 96 V40 Z"/>
+    <polyline points="58 104 82 128 124 80"/>
+  </g>
+</svg>

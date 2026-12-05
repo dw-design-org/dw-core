@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dw-mcp-core"
+dynamic = ["version"]
+description = "DW CORE: guarded MCP gateway with declarative policy, HITL approval, tool pinning, and hash-chained audit ledger."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "SECURITY.md"]
+requires-python = ">=3.11"
+authors = [
+    {name = "DW Design"},
+]
+keywords = ["mcp", "security", "gateway", "ai-agents", "hitl", "audit"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+]
+dependencies = [
+    "dw-mcp-guard>=1.3.4,<2",
+]
+
+[project.urls]
+Homepage = "https://github.com/dw-design-org/dw-core"
+Repository = "https://github.com/dw-design-org/dw-core"
+Security = "https://github.com/dw-design-org/dw-core/blob/main/SECURITY.md"
+
+[project.scripts]
+dwcore = "dw_core.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dw_core*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "dw_core.__version__"}

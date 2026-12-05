@@ -1,0 +1,35 @@
+# Example DW Core policy (V0.1)
+# Upstream secrets must use references (`env:VAR` or `file:/path` with chmod 600), never literal keys.
+
+[policy]
+mode = "enforce"              # or "shadow" paired with shadow_until = "YYYY-MM-DD" (max 30 days ahead)
+input_validation = "log"      # "strict" | "log" | "off"
+enable_pii_redaction = false
+allow_self_approval = false
+
+[server.notes]
+transport = "stdio"
+command = ["mcp-notes", "--root", "/srv/notes"]
+timeout_s = 30
+# upstream_guarded = true     # only if this upstream is itself built on dw-mcp-guard
+# env = { NOTES_API_KEY = "env:NOTES_API_KEY" }
+
+[server.notes.tools]
+list_notes = { class = "read" }
+read_note = { class = "read", untrusted_output = true }
+create_note = { class = "write", decision = "approval", approval = "operator" }
+"delete_*" = { class = "destructive", decision = "deny" }
+default = { class = "unknown", decision = "approval" }
+
+[server.crm]
+transport = "http"
+url = "https://mcp.internal.example/mcp"
+credentials = "file:/etc/dw-core/crm.token"
+ca_file = "/etc/dw-core/internal-ca.pem"
+tls_server_name = "mcp.internal.example"
+enable_pii_redaction = true
+
+[server.crm.tools]
+"search_*" = { class = "read", untrusted_output = true }
+export_contacts = { class = "egress", decision = "approval", approval = "security" }
+default = { class = "unknown", decision = "approval" }

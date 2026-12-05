@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="DW Core Architecture — Connect, Govern, Trust">
+  <rect width="1200" height="460" rx="16" fill="#0B0C0D" stroke="#23272B" stroke-width="1.5"/>
+
+  <!-- Connection lines with lime nodes -->
+  <line x1="350" y1="145" x2="465" y2="145" stroke="#C6FF3D" stroke-width="3"/>
+  <circle cx="408" cy="145" r="7" fill="#C6FF3D"/>
+  <line x1="735" y1="145" x2="850" y2="145" stroke="#C6FF3D" stroke-width="3"/>
+  <circle cx="792" cy="145" r="7" fill="#C6FF3D"/>
+
+  <!-- Left Card: AI AGENTS -->
+  <g transform="translate(70, 48)">
+    <rect width="280" height="194" rx="18" fill="#141618" stroke="#2D3136" stroke-width="1.5"/>
+    <!-- Agent robot icon -->
+    <g transform="translate(112, 42)" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="28" y1="0" x2="28" y2="12"/>
+      <rect x="2" y="12" width="52" height="38" rx="10"/>
+      <line x1="16" y1="29" x2="22" y2="29"/>
+      <line x1="34" y1="29" x2="40" y2="29"/>
+    </g>
+    <text x="140" y="136" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="0.8">AI AGENTS</text>
+    <text x="140" y="162" text-anchor="middle" fill="#9CA3AF" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12">Claude · Cursor · Custom</text>
+  </g>
+
+  <!-- Center Card: DW CORE -->
+  <g transform="translate(465, 38)">
+    <rect width="270" height="214" rx="18" fill="#13190C" stroke="#C6FF3D" stroke-width="2.2"/>
+    <!-- Shield + Checkmark icon -->
+    <g transform="translate(107, 36)" fill="none" stroke="#C6FF3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M28 4 L50 13 V29 C50 43 40 53 28 58 C16 53 6 43 6 29 V13 Z"/>
+      <polyline points="19 31 26 38 38 24"/>
+    </g>
+    <text x="135" y="138" text-anchor="middle" fill="#C6FF3D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="1.0">DW CORE</text>
+    <text x="135" y="166" text-anchor="middle" fill="#D1D5DB" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12">Stdio &amp; Streamable HTTPS</text>
+    <text x="135" y="186" text-anchor="middle" fill="#9CA3AF" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5">Not an orchestrator</text>
+  </g>
+
+  <!-- Right Card: TOOLS & IT -->
+  <g transform="translate(850, 48)">
+    <rect width="280" height="194" rx="18" fill="#141618" stroke="#2D3136" stroke-width="1.5"/>
+    <!-- Database / tools stack icon -->
+    <g transform="translate(114, 42)" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="26" cy="10" rx="22" ry="8"/>
+      <path d="M4 10 V24 C4 28.4 13.8 32 26 32 C38.2 32 48 28.4 48 24 V10"/>
+      <path d="M4 24 V38 C4 42.4 13.8 46 26 46 C38.2 46 48 42.4 48 38 V24"/>
+    </g>
+    <text x="140" y="136" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="0.8">TOOLS &amp; IT</text>
+    <text x="140" y="162" text-anchor="middle" fill="#9CA3AF" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12">Any Upstream MCP Server</text>
+  </g>
+
+  <!-- Tagline -->
+  <text x="600" y="302" text-anchor="middle" fill="#D1D5DB" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" letter-spacing="4.2">CONNECT.  GOVERN.  TRUST.</text>
+
+  <line x1="70" y1="332" x2="1130" y2="332" stroke="#23272B" stroke-width="1"/>
+
+  <!-- Six Pillars grid -->
+  <g transform="translate(70, 368)" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#F3F4F6">
+    <!-- Row 1 -->
+    <g transform="translate(0, 0)">
+      <rect x="0" y="-12" width="12" height="12" rx="2.5" fill="none" stroke="#C6FF3D" stroke-width="2"/>
+      <text x="22" y="-1">Policy Guard</text>
+      <text x="22" y="19" fill="#9CA3AF" font-size="12.5" font-weight="400">Fail-closed TOML rules</text>
+    </g>
+    <g transform="translate(365, 0)">
+      <rect x="0" y="-12" width="12" height="12" rx="2.5" fill="none" stroke="#C6FF3D" stroke-width="2"/>
+      <text x="22" y="-1">Human Approval</text>
+      <text x="22" y="19" fill="#9CA3AF" font-size="12.5" font-weight="400">Single-use WYSIWYS HITL</text>
+    </g>
+    <g transform="translate(730, 0)">
+      <rect x="0" y="-12" width="12" height="12" rx="2.5" fill="none" stroke="#C6FF3D" stroke-width="2"/>
+      <text x="22" y="-1">Flight Recorder</text>
+      <text x="22" y="19" fill="#9CA3AF" font-size="12.5" font-weight="400">SHA-256 chained SQLite ledger</text>
+    </g>
+
+    <!-- Row 2 -->
+    <g transform="translate(0, 48)">
+      <rect x="0" y="-12" width="12" height="12" rx="2.5" fill="none" stroke="#C6FF3D" stroke-width="2"/>
+      <text x="22" y="-1">Registry &amp; Pinning</text>
+      <text x="22" y="19" fill="#9CA3AF" font-size="12.5" font-weight="400">Anti-rug-pull &amp; quarantine</text>
+    </g>
+    <g transform="translate(365, 48)">
+      <rect x="0" y="-12" width="12" height="12" rx="2.5" fill="none" stroke="#C6FF3D" stroke-width="2"/>
+      <text x="22" y="-1">Shadow Mode</text>
+      <text x="22" y="19" fill="#9CA3AF" font-size="12.5" font-weight="400">Time-bounded observation</text>
+    </g>
+    <g transform="translate(730, 48)">
+      <rect x="0" y="-12" width="12" height="12" rx="2.5" fill="none" stroke="#C6FF3D" stroke-width="2"/>
+      <text x="22" y="-1">Policy Replay</text>
+      <text x="22" y="19" fill="#9CA3AF" font-size="12.5" font-weight="400">Offline impact simulation</text>
+    </g>
+  </g>
+</svg>
