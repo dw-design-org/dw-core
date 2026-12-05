@@ -5,7 +5,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/dw-design-org/dw-core/ci.yml?branch=main&style=flat-square&label=CI&color=C6FF3D&labelColor=0B0C0D" alt="CI"/>
   </a>
   <a href="https://pypi.org/project/dw-mcp-core/">
-    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.0a1%20(Alpha)-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core"/>
+    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.0a2%20(Alpha)-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core"/>
   </a>
   <img src="https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13%20|%203.14-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Python 3.11+"/>
   <img src="https://img.shields.io/badge/license-Apache--2.0-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Apache-2.0"/>
@@ -50,10 +50,10 @@ It sits deterministically between any MCP-compatible AI client (Claude Code, Cur
 
 ```bash
 # PyPI distribution name is `dw-mcp-core` (provides the `dwcore` CLI and imports as `dw_core`)
-pip install dw-mcp-core==0.1.0a1
+pip install dw-mcp-core==0.1.0a2
 
 # Or run via container image (GHCR)
-docker run --rm ghcr.io/dw-design-org/dw-core:0.1.0a1 version
+docker run --rm ghcr.io/dw-design-org/dw-core:0.1.0a2 version
 ```
 
 > **Package naming note**: Install from PyPI using `pip install dw-mcp-core` (the unrelated PyPI package `dw-core` belongs to a different project and also uses a `dw_core` module namespace — do not install both into the same Python environment).
