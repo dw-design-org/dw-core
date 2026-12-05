@@ -30,7 +30,7 @@ jobs:
         run: python -W error::SyntaxWarning -m unittest discover -s tests -v
       - name: Build sdist + wheel and inspect artifacts
         run: |
-          python -m build --no-isolation
+          python -m build
           python - <<'PY'
           import glob, zipfile
           whl = glob.glob("dist/*.whl")[0]

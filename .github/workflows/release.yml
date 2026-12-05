@@ -30,7 +30,7 @@ jobs:
           PY
           python -W error::SyntaxWarning -m unittest discover -s tests -v
       - name: Build sdist + wheel
-        run: python -m build --no-isolation
+        run: python -m build
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
