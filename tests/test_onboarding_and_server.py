@@ -432,7 +432,7 @@ class TestOnboardingAndServer(unittest.TestCase):
             """)
             conn.execute(
                 "INSERT INTO definitions VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                ("homelab-ro", "homelab_status", "epingle", "pinned", "h1", "{}", 100.0, "first-run", "h1", "{}", 100.0),
+                ("ops-ro", "system_status", "epingle", "pinned", "h1", "{}", 100.0, "first-run", "h1", "{}", 100.0),
             )
             conn.execute(
                 "INSERT INTO definitions VALUES (?,?,?,?,NULL,NULL,NULL,NULL,?,?,?)",
@@ -460,7 +460,7 @@ class TestOnboardingAndServer(unittest.TestCase):
 
             reg = Registry(target_db)
             try:
-                t1 = reg.get_tool("homelab-ro", "homelab_status")
+                t1 = reg.get_tool("ops-ro", "system_status")
                 t2 = reg.get_tool("github", "dangerous_tool")
                 self.assertEqual(t1["status"], PINNED)
                 self.assertEqual(t2["status"], QUARANTINED)

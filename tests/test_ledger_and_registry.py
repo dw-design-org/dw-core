@@ -164,7 +164,7 @@ class TestLedgerAndRegistry(unittest.TestCase):
                     tool_class="write", decision="approval", status="pending", reason="approval",
                     fingerprint=fp, arg_keys=["title"], policy_hash="h1", request_id=rid1,
                 )
-                ledger.decide(rid1, approved=False, by="dams", reason="not now")
+                ledger.decide(rid1, approved=False, by="alice", reason="not now")
 
                 ok, msg = ledger.verify_chain()
                 self.assertTrue(ok, msg)
@@ -191,7 +191,7 @@ class TestLedgerAndRegistry(unittest.TestCase):
 
                 # Restore cleanly, then add an unlogged post-S1 decision directly in SQLite
                 ledger.connection.execute(
-                    "UPDATE requests SET decided_by = 'dams' WHERE id = ?", (rid1,)
+                    "UPDATE requests SET decided_by = 'alice' WHERE id = ?", (rid1,)
                 )
                 ledger.connection.commit()
                 fp2 = fingerprint("notes", "create_note", {"title": "two"})
@@ -233,7 +233,7 @@ class TestLedgerAndRegistry(unittest.TestCase):
                     fingerprint=fp_old, arg_keys=["title"], policy_hash="h0", request_id=rid_old,
                 )
                 leg.connection.execute(
-                    "UPDATE requests SET status = 'denied', decided_by = 'dams' WHERE id = ?", (rid_old,)
+                    "UPDATE requests SET status = 'denied', decided_by = 'alice' WHERE id = ?", (rid_old,)
                 )
                 leg.connection.commit()
                 ok_leg, msg_leg = leg.verify_chain()
