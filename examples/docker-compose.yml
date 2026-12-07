@@ -1,5 +1,7 @@
 # Example containerized deployment for DW Core (MCP gateway + DW Approve UI).
-# Provision /etc/dw-core/{policy.toml,tokens.json,accounts.txt} with chmod 0600 before starting.
+# Provision separate secret directories with chmod 0600 files before starting:
+#   ./config/gateway/{policy.toml,tokens.json}
+#   ./config/approve/{accounts.txt}
 
 services:
   dw-gateway:
@@ -24,7 +26,9 @@ services:
       - "127.0.0.1:8765:8765"
     volumes:
       - dw_state:/var/lib/dw-core
-      - ./config:/etc/dw-core:ro
+      - ./config/gateway:/etc/dw-core:ro
+    networks:
+      - dw_internal
     read_only: true
     tmpfs:
       - /tmp
@@ -55,7 +59,9 @@ services:
       - "127.0.0.1:8770:8770"
     volumes:
       - dw_state:/var/lib/dw-core
-      - ./config:/etc/dw-core:ro
+      - ./config/approve:/etc/dw-core:ro
+    networks:
+      - dw_internal
     read_only: true
     tmpfs:
       - /tmp
@@ -63,6 +69,10 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+networks:
+  dw_internal:
+    internal: true
 
 volumes:
   dw_state:

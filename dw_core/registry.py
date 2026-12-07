@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -113,9 +114,11 @@ class Registry:
             self.path = target.path
             self._conn = target.connection
             self._lock = target.lock
+            self._ledger: Ledger | None = target
             self._owns_conn = False
         else:
             self.path = str(target)
+            self._ledger = None
             if self.path != ":memory:":
                 parent = Path(self.path).parent
                 parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -215,30 +218,50 @@ class Registry:
             return dict(zip([c[0] for c in cur.description], row)) if row else None
 
     def approve(self, server: str, tool: str | None, by: str, *, expected_hash: str | None = None) -> list[str]:
-        if expected_hash is not None and tool is None:
-            raise ValueError("--hash can only be used when approving a single tool")
+        if expected_hash is not None:
+            if tool is None:
+                raise ValueError("--hash can only be used when approving a single tool")
+            h_clean = expected_hash.strip().lower()
+            if not re.fullmatch(r"[0-9a-f]{12,64}", h_clean):
+                raise ValueError("--hash must be 12 to 64 hexadecimal characters")
+            expected_hash = h_clean
         query = "SELECT tool, seen_hash FROM definitions WHERE server = ? AND status = ?"
         params: tuple[Any, ...] = (server, QUARANTINED)
         if tool is not None:
             query += " AND tool = ?"
             params += (tool,)
+        approver = by[:200]
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
                 rows = self._conn.execute(query, params).fetchall()
                 if expected_hash is not None and rows:
                     seen_hash = str(rows[0][1])
-                    if not seen_hash.startswith(expected_hash.lower()):
+                    if not seen_hash.startswith(expected_hash):
                         raise ValueError(
                             f"hash mismatch for {server}/{rows[0][0]}: expected prefix {expected_hash}, saw {seen_hash[:12]}"
                         )
                 names = [r[0] for r in rows]
-                for name in names:
+                for name, seen_hash in rows:
                     self._conn.execute(
                         "UPDATE definitions SET status = ?, reason = ?, pinned_hash = seen_hash,"
                         " pinned_def = seen_def, pinned_at = ?, approved_by = ? WHERE server = ? AND tool = ?",
-                        (PINNED, "approved by administrator", time.time(), by[:200], server, name),
+                        (PINNED, "approved by administrator", time.time(), approver, server, name),
                     )
+                    if self._ledger is not None:
+                        self._ledger._append_event_locked(
+                            event_type="registry_approved",
+                            client=approver,
+                            server=server,
+                            tool=name,
+                            tool_class="system",
+                            decision="allow",
+                            status=PINNED,
+                            reason=f"approved by {approver}",
+                            fingerprint=str(seen_hash),
+                            arg_keys=[],
+                            policy_hash="-",
+                        )
                 self._conn.execute("COMMIT")
             except BaseException:
                 self._conn.execute("ROLLBACK")

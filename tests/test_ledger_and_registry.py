@@ -137,7 +137,7 @@ class TestLedgerAndRegistry(unittest.TestCase):
             real_hash = st_rug["create_note"].fingerprint
             with self.assertRaises(ValueError):
                 reg.approve("notes", "create_note", "alice", expected_hash="deadbeef")
-            approved = reg.approve("notes", "create_note", "alice", expected_hash=real_hash[:10])
+            approved = reg.approve("notes", "create_note", "alice", expected_hash=real_hash[:12])
             self.assertEqual(approved, ["create_note"])
         finally:
             ledger.close()

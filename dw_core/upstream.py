@@ -72,6 +72,8 @@ class _Upstream:
         self.timeout_s = timeout_s
         self.protocol: str | None = None
         self.server_info: dict[str, Any] = {}
+        self.generation: int = 0
+        self.tools_dirty: bool = False
         self._ids = itertools.count(1)
 
     def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -171,6 +173,8 @@ class UpstreamStdio(_Upstream):
         threading.Thread(target=self._read_stderr, args=(proc,), name=f"upstream-{self.name}-err", daemon=True).start()
         try:
             self._initialize()
+            self.generation += 1
+            self.tools_dirty = False
         except UpstreamError as exc:
             self._close_proc_locked()
             tail = " | ".join(line for line in list(self.stderr_tail)[-3:] if line.strip())[:400]
@@ -222,6 +226,8 @@ class UpstreamStdio(_Upstream):
                     q = self._pending.pop(msg["id"], None) if isinstance(msg["id"], int) else None
                 if q is not None:
                     q.put(msg)
+            elif msg.get("method") == "notifications/tools/list_changed" and "id" not in msg:
+                self.tools_dirty = True
         with self._lock:
             for q in self._pending.values():
                 q.put(None)
@@ -351,6 +357,8 @@ class UpstreamHttp(_Upstream):
 
     def start(self) -> None:
         self._initialize()
+        self.generation += 1
+        self.tools_dirty = False
 
     def _headers(self) -> dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
@@ -392,6 +400,8 @@ class UpstreamHttp(_Upstream):
             with self._session_lock:
                 self.session = None
             self._initialize()
+            self.generation += 1
+            self.tools_dirty = True
             return self._do_request(method, params)
 
     def _do_request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -436,6 +446,9 @@ class UpstreamHttp(_Upstream):
                 continue
             if msg.get("id") == rid and "method" not in msg:
                 return msg
+            if msg.get("method") == "notifications/tools/list_changed" and "id" not in msg:
+                self.tools_dirty = True
+                continue
             if "method" in msg and "id" in msg:
                 self._post(_client_reply(msg))[2].close()
         raise UpstreamError(f"[{self.name}] SSE stream closed without response")

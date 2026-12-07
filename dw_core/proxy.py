@@ -250,7 +250,21 @@ class Gateway:
         self.guard: Any = None
         self._arg_redactor: Any = None
         self._call_ctx = threading.local()
+        self._policy_epoch: int = 1
+        self._last_policy_hash: str = policy.policy_hash
+        self._upstream_gen: dict[str, int] = {}
+        self._client_locks: dict[str, threading.Lock] = {}
+        self._client_locks_guard = threading.Lock()
+        self._registry_lock = threading.Lock()
         self.instance_id = secrets.token_hex(4)
+
+    def _client_lock(self, client: str) -> threading.Lock:
+        with self._client_locks_guard:
+            lk = self._client_locks.get(client)
+            if lk is None:
+                lk = threading.Lock()
+                self._client_locks[client] = lk
+            return lk
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> "Gateway":
@@ -281,6 +295,7 @@ class Gateway:
                 self.warnings.append(f"{exc} -> no tools exposed for '{server.name}'")
                 continue
             self.upstreams[server.name] = upstream
+            self._upstream_gen[server.name] = getattr(upstream, "generation", 0)
             states = self.registry.inspect_catalog(server.name, raw_tools, write=self.write_registry)
             for raw in raw_tools:
                 name = raw["name"]
@@ -493,6 +508,40 @@ class Gateway:
         return handler
 
     def _handle(self, o: RelayedTool, arguments: dict[str, Any], client: str, ctx: Any = None) -> Any:
+        with self._client_lock(client):
+            return self._handle_locked(o, arguments, client, ctx)
+
+    def _refresh_upstream_if_needed(self, server_name: str) -> str | None:
+        up = self.upstreams.get(server_name)
+        if up is None:
+            return None
+        cur_gen = getattr(up, "generation", 0)
+        dirty = getattr(up, "tools_dirty", False)
+        if not dirty and cur_gen == self._upstream_gen.get(server_name, cur_gen):
+            return None
+        with self._registry_lock:
+            cur_gen = getattr(up, "generation", 0)
+            dirty = getattr(up, "tools_dirty", False)
+            if not dirty and cur_gen == self._upstream_gen.get(server_name, cur_gen):
+                return None
+            try:
+                raw_tools = up.list_tools()
+            except UpstreamError as exc:
+                return f"registry revalidation failed (fail-closed): {exc}"
+            up.tools_dirty = False
+            self._upstream_gen[server_name] = getattr(up, "generation", cur_gen)
+            new_states = self.registry.inspect_catalog(server_name, raw_tools, write=self.write_registry)
+            for pub, rel in self.tools.items():
+                if rel.server == server_name:
+                    if rel.tool in new_states:
+                        self.states[pub] = new_states[rel.tool]
+                    else:
+                        self.states[pub] = ToolState(
+                            server_name, rel.tool, "quarantined", "tool disappeared after upstream reload", ""
+                        )
+        return None
+
+    def _handle_locked(self, o: RelayedTool, arguments: dict[str, Any], client: str, ctx: Any = None) -> Any:
         policy, policy_err = self._reloader.current()
         summary = "keys=" + ",".join(sorted(arguments))[:120]
 
@@ -522,6 +571,11 @@ class Gateway:
                 ),
             )
 
+        if policy.policy_hash != self._last_policy_hash:
+            self._policy_epoch += 1
+            self._last_policy_hash = policy.policy_hash
+            self.ledger.invalidate_pending_on_policy_change(policy.policy_hash, epoch=self._policy_epoch)
+
         verdict = policy.decide(o.server, o.tool)
         srv = policy.servers.get(o.server)
         fp = fingerprint(o.server, o.tool, arguments)
@@ -536,6 +590,22 @@ class Gateway:
             arg_keys=list(arguments),
             policy_hash=policy.policy_hash,
         )
+
+        reval_err = self._refresh_upstream_if_needed(o.server)
+        if reval_err is not None:
+            self.ledger.append_event(
+                event_type="call_quarantined",
+                **{**common, "decision": Decision.DENY.value, "reason": reval_err},
+                status="quarantined",
+            )
+            return ToolOutcome(
+                verb=o.public,
+                args_summary=summary,
+                exit_code=1,
+                is_error=True,
+                policy_refusal=True,
+                raw_text=f"TOOL QUARANTINED ({reval_err}). Nothing was executed.",
+            )
 
         # Fail-closed quarantine check
         state = self.states[o.public]
@@ -687,17 +757,34 @@ class Gateway:
                 "class": verdict.tool_class.value,
                 "approval": verdict.approval,
                 "matched": list(verdict.matched),
+                "policy_epoch": self._policy_epoch,
             },
             policy_hash=policy.policy_hash,
         )
         req = self.ledger.bound_request(bind_hash)
         role_hint = f" ({verdict.approval})" if verdict.approval else ""
 
-        if req is not None and req["status"] == APPROVED and self.ledger.consume(req["id"], bind_hash):
+        if req is not None and req["status"] == APPROVED:
             approved_common = {**common, "reason": f"{verdict.reason}; approved by {req['decided_by']}"}
-            return self._execute(
-                o, arguments, verdict, srv, approved_common, summary, hook_ctx, request_id=req["id"],
-            )
+            exec_call_id = uuid.uuid4().hex[:16]
+            if self.ledger.consume_and_record(
+                req["id"],
+                bind_hash,
+                client=approved_common["client"],
+                server=approved_common["server"],
+                tool=approved_common["tool"],
+                tool_class=approved_common["tool_class"],
+                decision=approved_common["decision"],
+                reason=approved_common["reason"],
+                fingerprint=approved_common["fingerprint"],
+                arg_keys=approved_common["arg_keys"],
+                policy_hash=approved_common["policy_hash"],
+                call_id=exec_call_id,
+            ):
+                return self._execute(
+                    o, arguments, verdict, srv, approved_common, summary, hook_ctx,
+                    request_id=req["id"], call_id=exec_call_id, skip_call_started=True,
+                )
 
         if req is not None and req["status"] == PENDING:
             self.ledger.append_event(
@@ -750,7 +837,7 @@ class Gateway:
                 ],
             }
         expired_prev = self.ledger.last_expired_approval(bind_hash)
-        rid = self.ledger.create_request(
+        rid = self.ledger.create_pending_request(
             client=client,
             server=o.server,
             tool=o.tool,
@@ -760,9 +847,10 @@ class Gateway:
             masked_arguments=masked_args,
             reason=verdict.reason,
             binding_hash=bind_hash,
+            arg_keys=common["arg_keys"],
+            policy_hash=policy.policy_hash,
             provenance=provenance,
         )
-        self.ledger.append_event(event_type="call_pending", **common, status="pending", request_id=rid)
         self.hooks.emit_event({
             "event_type": "call_pending",
             "status": "pending",
@@ -800,15 +888,17 @@ class Gateway:
         hook_ctx: dict[str, Any],
         request_id: str | None = None,
         call_id: str | None = None,
+        skip_call_started: bool = False,
     ) -> Any:
         call_id = call_id or uuid.uuid4().hex[:16]
-        self.ledger.append_event(
-            event_type="call_started",
-            **common,
-            status="started",
-            call_id=call_id,
-            request_id=request_id,
-        )
+        if not skip_call_started:
+            self.ledger.append_event(
+                event_type="call_started",
+                **common,
+                status="started",
+                call_id=call_id,
+                request_id=request_id,
+            )
         t0 = time.monotonic()
         try:
             result = self.upstreams[o.server].call_tool(o.tool, arguments)

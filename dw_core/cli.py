@@ -361,6 +361,9 @@ def _cmd_check(args: argparse.Namespace) -> int:
         ledger_path=args.ledger,
         tokens_path=args.tokens,
         accounts_path=args.accounts,
+        mode=args.mode,
+        behind_https=args.behind_https,
+        trusted_proxies=args.trusted_proxies,
     )
     for n in notes:
         print(f"OK   : {n}")
@@ -394,7 +397,8 @@ def _cmd_token(args: argparse.Namespace) -> int:
 
 
 def _cmd_registry(args: argparse.Namespace) -> int:
-    reg = Registry(args.ledger)
+    ledger = _open_ledger(args.ledger)
+    reg = Registry(ledger)
     try:
         if args.reg_cmd == "list":
             rows = reg.list_tools(args.server)
@@ -421,7 +425,7 @@ def _cmd_registry(args: argparse.Namespace) -> int:
         if args.reg_cmd == "import-legacy":
             from dw_core.onboarding import import_legacy_definitions
 
-            reg.close()
+            ledger.close()
             summary = import_legacy_definitions(args.legacy_db, args.ledger)
             print(
                 f"Imported {summary['imported']} definition(s) "
@@ -439,7 +443,7 @@ def _cmd_registry(args: argparse.Namespace) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     finally:
-        reg.close()
+        ledger.close()
     return 2
 
 
@@ -463,12 +467,19 @@ def _cmd_requests(args: argparse.Namespace) -> int:
             return 0
         if args.req_cmd in ("approve", "deny"):
             by = args.by or getpass.getuser()
+            policy_allow = False
+            if getattr(args, "policy", None):
+                try:
+                    policy_allow = load_policy(args.policy).allow_self_approval
+                except PolicyError as exc:
+                    print(f"ERROR: {exc}", file=sys.stderr)
+                    return 2
             d = ledger.decide(
                 args.id,
                 approved=(args.req_cmd == "approve"),
                 by=by,
                 reason=args.reason,
-                allow_self_approval=args.allow_self_approval,
+                allow_self_approval=bool(args.allow_self_approval or policy_allow),
             )
             print(f"{d['id']} -> {d['status']} by {d['decided_by']}")
             return 0
@@ -510,6 +521,14 @@ def _cmd_approve_ui(args: argparse.Namespace) -> int:
             print(f"ERROR: ledger unavailable: {exc}", file=sys.stderr)
             return 2
         proxies = [p.strip() for p in args.trusted_proxies.split(",") if p.strip()]
+        policy_allow = False
+        if getattr(args, "policy", None):
+            try:
+                policy_allow = load_policy(args.policy).allow_self_approval
+            except PolicyError as exc:
+                ledger.close()
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 2
         try:
             srv = create_server(
                 ledger,
@@ -520,7 +539,7 @@ def _cmd_approve_ui(args: argparse.Namespace) -> int:
                 certfile=args.certfile,
                 keyfile=args.keyfile,
                 trusted_proxies=proxies,
-                allow_self_approval=args.allow_self_approval,
+                allow_self_approval=bool(args.allow_self_approval or policy_allow),
             )
         except ValueError as exc:
             ledger.close()
@@ -706,6 +725,9 @@ def build_parser() -> argparse.ArgumentParser:
     chk.add_argument("--ledger", default=str(_default_ledger()))
     chk.add_argument("--tokens")
     chk.add_argument("--accounts")
+    chk.add_argument("--mode", choices=["wrap", "serve", "server"])
+    chk.add_argument("--behind-https", action="store_true")
+    chk.add_argument("--trusted-proxies", default="")
     chk.set_defaults(fn=_cmd_check)
 
     tok = sub.add_parser("token", help="Manage Bearer client tokens")
@@ -764,6 +786,7 @@ def build_parser() -> argparse.ArgumentParser:
         qa.add_argument("--by")
         qa.add_argument("--reason", default="")
         qa.add_argument("--allow-self-approval", action="store_true")
+        qa.add_argument("--policy")
         qa.add_argument("--ledger", default=str(_default_ledger()))
         qa.set_defaults(fn=_cmd_requests)
 
@@ -784,6 +807,7 @@ def build_parser() -> argparse.ArgumentParser:
     ur.add_argument("--behind-https", action="store_true")
     ur.add_argument("--trusted-proxies", default="")
     ur.add_argument("--allow-self-approval", action="store_true")
+    ur.add_argument("--policy")
     ur.add_argument("--webhook-url")
     ur.add_argument("--webhook-secret-file")
     ur.add_argument("--public-url")

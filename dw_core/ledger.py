@@ -8,9 +8,11 @@ Honest guarantees:
 
 from __future__ import annotations
 
+import getpass
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -23,7 +25,9 @@ EXECUTION_TTL_S = 600
 MAX_STORED_ARGUMENTS = 32_768
 GENESIS_HASH = "0" * 64
 
-PENDING, APPROVED, DENIED, EXECUTED = "pending", "approved", "denied", "executed"
+PENDING, APPROVED, DENIED, EXECUTED, EXPIRED = "pending", "approved", "denied", "executed", "expired"
+_REQ_MAC_RE = re.compile(r"\s*\[req_mac=([0-9a-f]{24})\]$")
+_LOCAL_CLIENT_ALIASES = frozenset({"local", "stdio", "cli", "stdio-local"})
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -112,6 +116,41 @@ def binding(
 def _compute_entry_hash(prev_hash: str, row: dict[str, Any]) -> str:
     payload = canonical_json(row)
     return hashlib.sha256(f"{prev_hash}|{payload}".encode("utf-8")).hexdigest()
+
+
+def _request_mac(
+    *,
+    rid: str,
+    client: str,
+    server: str,
+    tool: str,
+    tool_class: str,
+    required_role: str | None,
+    fingerprint_val: str,
+    binding_hash: str,
+    arguments_json: str,
+    expires_at: float,
+) -> str:
+    return hashlib.sha256(
+        canonical_json({
+            "id": rid,
+            "client": client,
+            "server": server,
+            "tool": tool,
+            "tool_class": tool_class,
+            "required_role": required_role,
+            "fingerprint": fingerprint_val,
+            "binding": binding_hash,
+            "arguments_json": arguments_json,
+            "expires_at": round(float(expires_at), 3),
+        }).encode("utf-8")
+    ).hexdigest()[:24]
+
+
+def _with_req_mac(reason: str, mac: str) -> str:
+    tag = f"[req_mac={mac}]"
+    base = reason[: 500 - len(tag) - 1].rstrip()
+    return f"{base} {tag}" if base else tag
 
 
 def _ensure_private_files(db_path: str) -> None:
@@ -277,13 +316,34 @@ class Ledger:
     def verify_chain(self, *, anchor_seq: int | None = None, anchor_hash: str | None = None) -> tuple[bool, str]:
         with self._lock:
             rows = self._rows("SELECT * FROM events ORDER BY seq ASC")
-            reqs = self._rows("SELECT id, status, decided_by, server, tool FROM requests")
+            reqs = self._rows(
+                "SELECT id, status, decided_by, server, tool, client, tool_class, required_role,"
+                " fingerprint, binding, arguments_json, expires_at FROM requests"
+            )
+            has_defs = (
+                self._conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='definitions'"
+                ).fetchone()
+                is not None
+            )
+            defs_by_key = (
+                {
+                    (str(d["server"]), str(d["tool"])): d
+                    for d in self._rows("SELECT server, tool, status, pinned_hash, approved_by FROM definitions")
+                }
+                if has_defs
+                else {}
+            )
         expected_prev = GENESIS_HASH
         expected_seq = 1
         anchor_seen = anchor_seq is None
         pending_seqs: dict[str, int] = {}
+        pending_macs: dict[str, str] = {}
         started_ids: set[str] = set()
         decided_events: dict[str, dict[str, Any]] = {}
+        decided_macs: dict[str, str] = {}
+        policy_reloaded_seqs: list[int] = []
+        registry_approved_events: list[dict[str, Any]] = []
         s1_epoch_seq: int | None = None
 
         for r in rows:
@@ -321,14 +381,23 @@ class Ledger:
             rid = r["request_id"]
             if et in ("gateway_started", "request_approved", "request_denied") and s1_epoch_seq is None:
                 s1_epoch_seq = seq_num
+            if et == "policy_reloaded":
+                policy_reloaded_seqs.append(seq_num)
+            if et == "registry_approved":
+                registry_approved_events.append(r)
             if rid:
                 rid_s = str(rid)
+                mac_m = _REQ_MAC_RE.search(str(r["reason"] or ""))
                 if et == "call_pending":
                     pending_seqs[rid_s] = seq_num
+                    if mac_m:
+                        pending_macs[rid_s] = mac_m.group(1)
                 elif et == "call_started":
                     started_ids.add(rid_s)
                 elif et in ("request_approved", "request_denied"):
                     decided_events[rid_s] = r
+                    if mac_m:
+                        decided_macs[rid_s] = mac_m.group(1)
 
             expected_prev = calc
             expected_seq += 1
@@ -341,13 +410,17 @@ class Ledger:
             rq = req_by_id.get(rid_s)
             if rq is None:
                 return False, f"request {rid_s} missing from requests table (present in events)"
-            expected_statuses = (APPROVED, EXECUTED) if ev["event_type"] == "request_approved" else (DENIED,)
+            reloaded_after = any(s > int(ev["seq"]) for s in policy_reloaded_seqs)
+            if ev["event_type"] == "request_approved":
+                expected_statuses: tuple[str, ...] = (APPROVED, EXECUTED, EXPIRED) if reloaded_after else (APPROVED, EXECUTED)
+            else:
+                expected_statuses = (DENIED,)
             if rq["status"] not in expected_statuses:
                 return False, f"request {rid_s} status '{rq['status']}' contradicts {ev['event_type']}"
             decider = str(rq["decided_by"] or "")
             verb = "approved" if ev["event_type"] == "request_approved" else "denied"
             prefix = f"{verb} by {decider}"
-            ev_reason = str(ev["reason"] or "")
+            ev_reason = _REQ_MAC_RE.sub("", str(ev["reason"] or "")).strip()
             if not decider or (ev_reason != prefix and not ev_reason.startswith(prefix + ": ")):
                 return False, f"request {rid_s} decided_by '{decider}' contradicts chained event"
         for rid_s, pseq in pending_seqs.items():
@@ -356,12 +429,44 @@ class Ledger:
                 return False, f"pending request {rid_s} missing from requests table"
             if rq["status"] == EXECUTED and rid_s not in started_ids:
                 return False, f"request {rid_s} marked executed without call_started event"
-            if s1_epoch_seq is not None and pseq > s1_epoch_seq and rq["status"] in (APPROVED, DENIED) and rid_s not in decided_events:
+            reloaded_after = any(s > pseq for s in policy_reloaded_seqs)
+            if (
+                s1_epoch_seq is not None
+                and pseq > s1_epoch_seq
+                and rq["status"] in (APPROVED, DENIED)
+                and rid_s not in decided_events
+                and not reloaded_after
+            ):
                 return False, f"request {rid_s} has unlogged decision '{rq['status']}' in requests table"
         for rid_s in started_ids:
             rq = req_by_id.get(rid_s)
             if rq is not None and rq["status"] != EXECUTED:
                 return False, f"request {rid_s} has call_started event but status is '{rq['status']}'"
+        for rid_s, rq in req_by_id.items():
+            expected_mac = decided_macs.get(rid_s) or pending_macs.get(rid_s)
+            if expected_mac is not None:
+                actual_mac = _request_mac(
+                    rid=rid_s,
+                    client=str(rq["client"]),
+                    server=str(rq["server"]),
+                    tool=str(rq["tool"]),
+                    tool_class=str(rq["tool_class"]),
+                    required_role=rq["required_role"],
+                    fingerprint_val=str(rq["fingerprint"]),
+                    binding_hash=str(rq["binding"]),
+                    arguments_json=str(rq["arguments_json"]),
+                    expires_at=float(rq["expires_at"]),
+                )
+                if actual_mac != expected_mac:
+                    return False, f"request {rid_s} mutable columns tampered (req_mac mismatch)"
+        if has_defs:
+            for ev in registry_approved_events:
+                drow = defs_by_key.get((str(ev["server"]), str(ev["tool"])))
+                if drow is None:
+                    return False, f"registry_approved for {ev['server']}/{ev['tool']} missing from definitions table"
+                if drow["status"] == "pinned" and drow["pinned_hash"] == ev["fingerprint"]:
+                    if str(drow["approved_by"] or "") != str(ev["client"] or ""):
+                        return False, f"definitions approved_by mismatch for {ev['server']}/{ev['tool']}"
         return True, f"verified {len(rows)} event(s)"
 
     def export_jsonl(self) -> str:
@@ -433,6 +538,162 @@ class Ledger:
         _ensure_private_files(self.path)
         return rid
 
+    def create_pending_request(
+        self,
+        *,
+        client: str,
+        server: str,
+        tool: str,
+        tool_class: str,
+        required_role: str | None,
+        fingerprint: str,
+        masked_arguments: dict[str, Any],
+        reason: str,
+        binding_hash: str,
+        arg_keys: list[str],
+        policy_hash: str,
+        provenance: dict[str, Any] | None = None,
+    ) -> str:
+        """Atomically insert a pending request and append the chained `call_pending` event."""
+        rid = "R-" + secrets.token_hex(16)
+        args_str = json.dumps(masked_arguments, ensure_ascii=False, sort_keys=True)
+        truncated = 0
+        if len(args_str.encode("utf-8")) > MAX_STORED_ARGUMENTS:
+            truncated = 1
+            args_str = json.dumps({"_truncated": True, "preview": args_str[:MAX_STORED_ARGUMENTS]}, ensure_ascii=False)
+        prov_str = json.dumps(provenance, ensure_ascii=False, sort_keys=True) if provenance else None
+        now = time.time()
+        expires_at = now + REQUEST_TTL_S
+        mac = _request_mac(
+            rid=rid,
+            client=client,
+            server=server,
+            tool=tool,
+            tool_class=tool_class,
+            required_role=required_role,
+            fingerprint_val=fingerprint,
+            binding_hash=binding_hash,
+            arguments_json=args_str,
+            expires_at=expires_at,
+        )
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "INSERT INTO requests (id, created_at, expires_at, client, server, tool, tool_class,"
+                    " required_role, fingerprint, binding, arguments_json, arguments_truncated,"
+                    " provenance_json, reason, status)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        rid, now, expires_at, client, server, tool, tool_class,
+                        required_role, fingerprint, binding_hash, args_str, truncated,
+                        prov_str, reason[:500], PENDING,
+                    ),
+                )
+                self._append_event_locked(
+                    event_type="call_pending",
+                    client=client,
+                    server=server,
+                    tool=tool,
+                    tool_class=tool_class,
+                    decision="approval",
+                    status="pending",
+                    reason=_with_req_mac(reason, mac),
+                    fingerprint=fingerprint,
+                    arg_keys=arg_keys,
+                    policy_hash=policy_hash,
+                    request_id=rid,
+                )
+                self._conn.execute("COMMIT")
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+        _ensure_private_files(self.path)
+        return rid
+
+    def consume_and_record(
+        self,
+        rid: str,
+        binding_hash: str,
+        *,
+        client: str,
+        server: str,
+        tool: str,
+        tool_class: str,
+        decision: str,
+        reason: str,
+        fingerprint: str,
+        arg_keys: list[str],
+        policy_hash: str,
+        call_id: str,
+    ) -> bool:
+        """Atomically consume an approved request and record `call_started` in the same SQLite transaction."""
+        now = time.time()
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "UPDATE requests SET status = ?, executed_at = ? WHERE id = ? AND binding = ?"
+                    " AND status = ? AND expires_at > ?",
+                    (EXECUTED, now, rid, binding_hash, APPROVED, now),
+                )
+                if cur.rowcount != 1:
+                    self._conn.execute("ROLLBACK")
+                    return False
+                self._append_event_locked(
+                    event_type="call_started",
+                    client=client,
+                    server=server,
+                    tool=tool,
+                    tool_class=tool_class,
+                    decision=decision,
+                    status="started",
+                    reason=reason,
+                    fingerprint=fingerprint,
+                    arg_keys=arg_keys,
+                    policy_hash=policy_hash,
+                    call_id=call_id,
+                    request_id=rid,
+                )
+                self._conn.execute("COMMIT")
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+        _ensure_private_files(self.path)
+        return True
+
+    def invalidate_pending_on_policy_change(self, new_policy_hash: str, *, epoch: int) -> int:
+        """Invalidate pending/approved requests on policy reload to prevent A->B->A rollback replay."""
+        now = time.time()
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "UPDATE requests SET status = ?, decided_at = COALESCE(decided_at, ?),"
+                    " decision_reason = ? WHERE status IN (?, ?)",
+                    (EXPIRED, now, f"policy changed (epoch {epoch})", PENDING, APPROVED),
+                )
+                self._append_event_locked(
+                    event_type="policy_reloaded",
+                    client="dw-core",
+                    server="dw-core",
+                    tool="policy",
+                    tool_class="system",
+                    decision="allow",
+                    status="reloaded",
+                    reason=f"policy changed (epoch {epoch}); invalidated {cur.rowcount} request(s)",
+                    fingerprint="-",
+                    arg_keys=[],
+                    policy_hash=new_policy_hash,
+                )
+                self._conn.execute("COMMIT")
+                count = int(cur.rowcount)
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+        _ensure_private_files(self.path)
+        return count
+
     def last_expired_approval(self, binding_hash: str) -> dict[str, Any] | None:
         with self._lock:
             rows = self._rows(
@@ -490,7 +751,16 @@ class Ledger:
                     raise RequestError(f"request {rid} is already {d['status']}: decision refused")
                 if d["expires_at"] <= now:
                     raise RequestError(f"request {rid} has expired: agent must submit a new call")
-                if not allow_self_approval and decider == d["client"]:
+                client_norm = str(d["client"]).strip().casefold()
+                decider_norm = decider.strip().casefold()
+                try:
+                    proc_user = getpass.getuser().strip().casefold()
+                except Exception:
+                    proc_user = ""
+                env_user = os.environ.get("USER", "").strip().casefold()
+                local_users = {u for u in (proc_user, env_user) if u}
+                same_local = client_norm in _LOCAL_CLIENT_ALIASES and decider_norm in (_LOCAL_CLIENT_ALIASES | local_users)
+                if not allow_self_approval and (decider_norm == client_norm or same_local):
                     raise RequestError(f"self-approval forbidden: approver '{decider}' matches requester")
                 status = APPROVED if approved else DENIED
                 expires_at = now + EXECUTION_TTL_S if approved else d["expires_at"]
@@ -509,7 +779,22 @@ class Ledger:
                     arg_keys = list(raw_args.keys()) if isinstance(raw_args, dict) else []
                 except ValueError:
                     arg_keys = []
-                ev_reason = f"{status} by {decider}" + (f": {reason[:300]}" if reason else "")
+                mac = _request_mac(
+                    rid=rid,
+                    client=str(d["client"]),
+                    server=str(d["server"]),
+                    tool=str(d["tool"]),
+                    tool_class=str(d["tool_class"]),
+                    required_role=d["required_role"],
+                    fingerprint_val=str(d["fingerprint"]),
+                    binding_hash=str(d["binding"]),
+                    arguments_json=str(d["arguments_json"]),
+                    expires_at=float(expires_at),
+                )
+                ev_reason = _with_req_mac(
+                    f"{status} by {decider}" + (f": {reason[:300]}" if reason else ""),
+                    mac,
+                )
                 self._append_event_locked(
                     event_type="request_approved" if approved else "request_denied",
                     client=str(d["client"]),

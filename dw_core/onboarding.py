@@ -397,20 +397,40 @@ def check_deployment(
     ledger_path: str | Path | None = None,
     tokens_path: str | Path | None = None,
     accounts_path: str | Path | None = None,
+    mode: str | None = None,
+    behind_https: bool = False,
+    trusted_proxies: str = "",
 ) -> tuple[list[str], list[str]]:
-    """Run offline pre-flight security & integrity checks."""
+    """Run offline pre-flight security & integrity checks (P-1/P-2/P-5 + ledger chain)."""
     issues: list[str] = []
     notes: list[str] = []
+
+    if os.geteuid() == 0:
+        issues.append("P-2: gateway/check should not run as root (use a dedicated non-privileged user)")
+
+    if mode == "wrap":
+        notes.append(
+            "P-2 notice: `dwcore wrap` runs under the same UID as the local agent (developer guardrail only; "
+            "use `dwcore server` with separate UID for Zero-Trust isolation)"
+        )
+
+    if trusted_proxies.strip() and not behind_https:
+        issues.append("P-5: --trusted-proxies specified without --behind-https")
+    elif behind_https and not trusted_proxies.strip():
+        issues.append("P-5: --behind-https requires explicit --trusted-proxies CIDR(s)")
+    elif behind_https and trusted_proxies.strip():
+        notes.append(f"P-5 reverse-proxy TLS header trust configured ({trusted_proxies.strip()})")
 
     try:
         gv = guard_version()
         if not gv:
-            issues.append("dw-mcp-guard is missing or outdated (>= 1.3.0 required)")
+            issues.append("dw-mcp-guard is missing or outdated (>= 1.3.4 required)")
         else:
             notes.append(f"dw-mcp-guard {gv} loaded")
     except GuardUnavailableError as exc:
         issues.append(str(exc))
 
+    pol = None
     try:
         pol = load_policy(policy_path)
         notes.append(f"policy valid ({len(pol.servers)} server(s), hash={pol.policy_hash[:12]})")
@@ -419,6 +439,21 @@ def check_deployment(
         for srv in pol.servers.values():
             if srv.shadow_expired():
                 notes.append(f"[{srv.name}] shadow window expired ({srv.shadow_until}) -> enforce")
+            # P-1: verify file:-referenced credentials/env secrets are 0600
+            refs: list[tuple[str, str]] = []
+            if srv.credentials and srv.credentials.startswith("file:"):
+                refs.append((f"{srv.name}.credentials", srv.credentials[5:]))
+            for env_name, env_val in srv.env:
+                if isinstance(env_val, str) and env_val.startswith("file:"):
+                    refs.append((f"{srv.name}.env.{env_name}", env_val[5:]))
+            for label, ref_path in refs:
+                rp = Path(ref_path).expanduser()
+                if not rp.exists():
+                    issues.append(f"P-1: {label} secret file not found: {rp}")
+                elif rp.stat().st_mode & 0o077:
+                    issues.append(f"P-1: {label} file {rp} has overly open permissions (chmod 600 required)")
+                else:
+                    notes.append(f"P-1 secret file permissions 0600 OK ({rp})")
     except PolicyError as exc:
         issues.append(str(exc))
 
