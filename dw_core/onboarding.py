@@ -424,7 +424,7 @@ def check_deployment(
     try:
         gv = guard_version()
         if not gv:
-            issues.append("dw-mcp-guard is missing or outdated (>= 1.3.4 required)")
+            issues.append("dw-mcp-guard is missing or outdated (>= 1.3.5 required)")
         else:
             notes.append(f"dw-mcp-guard {gv} loaded")
     except GuardUnavailableError as exc:

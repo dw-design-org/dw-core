@@ -83,6 +83,7 @@ jobs:
           {
             echo "tags<<EOF"
             echo "ghcr.io/${OWNER}/dw-core:${VER}"
+            echo "ghcr.io/${OWNER}/dw-core:0.1"
             echo "ghcr.io/${OWNER}/dw-core:0.1-alpha"
             echo "EOF"
             echo "image=ghcr.io/${OWNER}/dw-core"

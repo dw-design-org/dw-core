@@ -19,7 +19,7 @@ body:
     attributes:
       label: DW Core & Python versions
       description: Output of `dwcore version` and `python3 --version`
-      placeholder: "dw-core 0.1.0a2 (dw-mcp-guard 1.3.4), Python 3.12"
+      placeholder: "dw-core 0.1.1 (dw-mcp-guard 1.3.5), Python 3.12"
     validations:
       required: true
   - type: textarea

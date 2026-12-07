@@ -303,6 +303,28 @@ class TestV011P0Adversarial(unittest.TestCase):
         self.assertIn("./config/gateway:/etc/dw-core:ro", compose)
         self.assertIn("./config/approve:/etc/dw-core:ro", compose)
 
+    def test_server_concurrency_flags_validation_and_parsing(self) -> None:
+        from dw_core.cli import build_parser
+
+        parser = build_parser()
+        ns = parser.parse_args([
+            "server", "policy.toml", "--tokens", "tokens.json",
+            "--max-concurrency", "32", "--max-connections-per-ip", "32",
+        ])
+        self.assertEqual(ns.max_concurrency, 32)
+        self.assertEqual(ns.max_connections_per_ip, 32)
+
+        with tempfile.TemporaryDirectory() as td:
+            pol = Path(td) / "policy.toml"
+            pol.write_text(_POLICY_A, encoding="utf-8")
+            tok = Path(td) / "tokens.json"
+            tok.write_text('{"clients": []}', encoding="utf-8")
+            os.chmod(tok, 0o600)
+            rc1 = cli_main(["server", str(pol), "--tokens", str(tok), "--max-concurrency", "0"])
+            self.assertEqual(rc1, 2)
+            rc2 = cli_main(["server", str(pol), "--tokens", str(tok), "--max-connections-per-ip", "0"])
+            self.assertEqual(rc2, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

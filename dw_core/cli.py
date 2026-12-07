@@ -213,6 +213,14 @@ def _cmd_server(args: argparse.Namespace) -> int:
     if (args.certfile is None) != (args.keyfile is None):
         print("ERROR: --certfile and --keyfile must be provided together", file=sys.stderr)
         return 2
+    max_concurrency = getattr(args, "max_concurrency", None)
+    max_connections_per_ip = getattr(args, "max_connections_per_ip", None)
+    if max_concurrency is not None and max_concurrency < 1:
+        print("ERROR: --max-concurrency must be >= 1", file=sys.stderr)
+        return 2
+    if max_connections_per_ip is not None and max_connections_per_ip < 1:
+        print("ERROR: --max-connections-per-ip must be >= 1", file=sys.stderr)
+        return 2
     if args.host not in ("127.0.0.1", "::1", "localhost") and ssl_ctx is None and not args.behind_https:
         print("ERROR: non-loopback bind requires --certfile/--keyfile or --behind-https", file=sys.stderr)
         return 2
@@ -235,6 +243,11 @@ def _cmd_server(args: argparse.Namespace) -> int:
 
     proxies = [p.strip() for p in args.trusted_proxies.split(",") if p.strip()]
     metrics_port = args.metrics_port if args.metrics_port > 0 else None
+    srv_kwargs: dict[str, Any] = {}
+    if max_concurrency is not None:
+        srv_kwargs["max_concurrency"] = max_concurrency
+    if max_connections_per_ip is not None:
+        srv_kwargs["max_connections_per_ip"] = max_connections_per_ip
     try:
         mcp_srv, metrics_srv = g.create_http_servers(
             gw.app,
@@ -245,6 +258,7 @@ def _cmd_server(args: argparse.Namespace) -> int:
             metrics_port=metrics_port,
             ssl_context=ssl_ctx,
             trusted_proxies=proxies,
+            **srv_kwargs,
         )
     except ValueError as exc:
         gw.close()
@@ -697,6 +711,8 @@ def build_parser() -> argparse.ArgumentParser:
     hs.add_argument("--trusted-proxies", default="")
     hs.add_argument("--ledger", default=str(_default_ledger()))
     hs.add_argument("--operator", default="the administrator")
+    hs.add_argument("--max-concurrency", type=int, default=None, help="Max concurrent in-flight HTTP MCP executions")
+    hs.add_argument("--max-connections-per-ip", type=int, default=None, help="Max simultaneous HTTP connections per client IP")
     hs.set_defaults(fn=_cmd_server)
 
     wr = sub.add_parser("wrap", help="Zero-config stdio wrapper around a single MCP command")

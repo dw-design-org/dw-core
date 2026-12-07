@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import ModuleType
 
-MIN_GUARD_VERSION = (1, 3, 4)
+MIN_GUARD_VERSION = (1, 3, 5)
 
 
 class GuardUnavailableError(RuntimeError):
@@ -21,7 +21,7 @@ def load_guard() -> ModuleType:
         import dw_mcp_guard
     except ImportError as exc:
         raise GuardUnavailableError(
-            "dw-mcp-guard is not installed or not on PYTHONPATH (minimum >= 1.3.4 required)"
+            "dw-mcp-guard is not installed or not on PYTHONPATH (minimum >= 1.3.5 required)"
         ) from exc
     version = getattr(dw_mcp_guard, "__version__", "0")
     if _parse_version(version) < MIN_GUARD_VERSION:

@@ -5,10 +5,10 @@
     <img src="https://img.shields.io/github/actions/workflow/status/dw-design-org/dw-core/ci.yml?branch=main&style=flat-square&label=CI&color=C6FF3D&labelColor=0B0C0D" alt="CI Status"/>
   </a>
   <a href="https://pypi.org/project/dw-mcp-core/">
-    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.0a2-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core 0.1.0a2"/>
+    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.1-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core 0.1.1"/>
   </a>
   <a href="https://github.com/dw-design-org/dw-core/pkgs/container/dw-core">
-    <img src="https://img.shields.io/badge/GHCR-0.1.0a2-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="GHCR Image 0.1.0a2"/>
+    <img src="https://img.shields.io/badge/GHCR-0.1.1-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="GHCR Image 0.1.1"/>
   </a>
   <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Python 3.11 to 3.14"/>
   <img src="https://img.shields.io/badge/status-V0.1%20Alpha-FFB547?style=flat-square&labelColor=0B0C0D" alt="Status V0.1 Alpha"/>
@@ -115,10 +115,10 @@ OK: verified 18 event(s)
 
 ```bash
 # Install from PyPI (distribution `dw-mcp-core` provides CLI `dwcore` and import `dw_core`)
-pip install dw-mcp-core==0.1.0a2
+pip install dw-mcp-core==0.1.1
 
 # Or run the attested container image from GHCR
-docker run --rm ghcr.io/dw-design-org/dw-core:0.1.0a2 version
+docker run --rm ghcr.io/dw-design-org/dw-core:0.1.1 version
 ```
 
 > [!NOTE]
@@ -179,14 +179,14 @@ Detailed architecture, native GitHub Mermaid sequence/state diagrams, and deploy
 | [**HITL & Resilience**](docs/hitl-and-resilience.md) | Full HITL sequence diagram (suspend, bind, approve, replay, 1-shot consume, deny/expire), indeterminate execution & post-dispatch audit failures |
 | [**Registry & Flight Recorder**](docs/registry-and-ledger.md) | Registry pinning state machine (`PINNED` / `QUARANTINED`), SQLite hash-chain structure, external anchor scope |
 | [**Shadow Mode & Policy Replay**](docs/shadow-and-replay.md) | Prospective Shadow vs. retrospective Replay workflow, side-effect boundaries, `call_id` deduplication |
-| [**Security Assurance & Threat Model**](docs/security-assurance.md) | Trust boundaries, guarantees matrix mapped to 43 automated tests, adversarial dogfooding methodology, V0.1 trade-offs |
+| [**Security Assurance & Threat Model**](docs/security-assurance.md) | Trust boundaries, guarantees matrix mapped to 51 automated tests, adversarial dogfooding methodology, V0.1 trade-offs |
 | [**Integration Guide**](docs/integration-guide.md) | Claude, Cursor, Streamable HTTPS behind reverse proxies, Docker Compose, `systemd`, custom hooks |
 
 ---
 
 ## Supply Chain & Build Provenance
 
-Official `dw-mcp-core` PyPI distributions (`0.1.0a2`) and `ghcr.io/dw-design-org/dw-core` container images are built in GitHub Actions via **PyPI Trusted Publishing (OIDC)** and signed with **GitHub Artifact Build Provenance Attestations** (`actions/attest-build-provenance@v2`).
+Official `dw-mcp-core` PyPI distributions (`0.1.1`) and `ghcr.io/dw-design-org/dw-core` container images are built in GitHub Actions via **PyPI Trusted Publishing (OIDC)** and signed with **GitHub Artifact Build Provenance Attestations** (`actions/attest-build-provenance@v2`).
 
 Build provenance verifies *where and how* an artifact was built from this repository; it is **not** a third-party security certification. See [Security Assurance](docs/security-assurance.md) for what is verified by tests versus what depends on host deployment controls.
 
@@ -195,22 +195,22 @@ Build provenance verifies *where and how* an artifact was built from this reposi
 ## Known V0.1 Alpha Limits
 
 > [!WARNING]
-> **DW Core `0.1.0a2` is an Alpha release.** Review these documented boundaries before deploying against production systems.
+> **DW Core `0.1.1` is an Alpha release.** Review these documented boundaries before deploying against production systems.
 
 | Area | Documented V0.1 Alpha Boundary |
 |---|---|
 | **CaMeL-lite taint override** | Reading a tainted or injection-flagged output can block subsequent legitimate writes sharing context tokens with **no HITL override** in V0.1 (planned for V0.2). |
-| **Registry drift timing** | Tool definitions are pinned and verified at `Gateway.start()` (TOFU on initial run; no mid-session revalidation in persistent HTTP mode in V0.1). Pinning verifies declared metadata/schemas, not hidden runtime behavior. |
+| **Registry drift timing** | Tool definitions are pinned at `Gateway.start()` and revalidated mid-session on upstream generation bumps or `notifications/tools/list_changed`. Pinning verifies declared metadata/schemas, not hidden runtime behavior. |
 | **In-memory taint state** | Session taint is held in memory per `client_id` with TTL (persists across HTTP reconnects while running; process-scoped in `stdio`). |
-| **Audit verify scope** | `dwcore audit verify` verifies the full `events` SHA-256 chain and cross-checks `requests.status`, `requests.decided_by`, and missing rows. `requests.binding` and `requests.expires_at` are enforced at runtime on `consume()` but are **not** stored in chained `events`. External anchoring is required to detect local history rewriting under root or the same OS UID. |
+| **Audit verify scope** | `dwcore audit verify` verifies the full `events` SHA-256 chain, `[req_mac=...]` binding coverage across `requests` (`binding`, `expires_at`, `arguments_json`), and `definitions` cross-checks. External anchoring is required to detect local history rewriting under root or the same OS UID. |
 | **Indeterminate execution** | Post-dispatch ledger failure or mid-mutation upstream timeout/crash halts with `AUDIT FAILURE AFTER DISPATCH` / `upstream_indeterminate` and never auto-retries. |
-| **Policy rollback (`A → B → A`)** | Without a `policy_epoch` counter (planned for V0.2), an unexpired approval created under policy hash `H_A` (default 10m execution TTL) becomes valid again if policy reverts strictly to `H_A` before expiration. |
+| **Policy rollback (`A → B → A`)** | Since `0.1.1`, a monotonic `policy_epoch` counter invalidates pending approvals on policy reload; if a host process restarts from scratch without epoch persistence, old unexpired approvals rely on `policy_hash` and TTL. |
 
 ---
 
 ## Companion Library, Contributing & License
 
-- **Security Runtime Kernel**: [**dw-mcp-guard**](https://github.com/dw-design-org/dw-mcp-guard) (`>= 1.3.4`, zero external dependencies).
+- **Security Runtime Kernel**: [**dw-mcp-guard**](https://github.com/dw-design-org/dw-mcp-guard) (`>= 1.3.5`, zero external dependencies).
 - **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 - **Vulnerability Reporting & Trust Model**: See [SECURITY.md](SECURITY.md) (use GitHub Private Vulnerability Reporting).
 - **License**: **Apache-2.0** — see [LICENSE](LICENSE).
