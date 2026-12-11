@@ -23,6 +23,15 @@ then get HTTP 503 "Server busy". To measure the Q4 target itself:
 
     python bench/q4.py --max-connections-per-ip 20
     python bench/q4.py --max-connections-per-ip 20 --max-concurrency 20
+
+From dw-core 0.1.2, `dwcore server` defaults to 20 executions and 32 connections per IP.
+
+Reference protocol (V0.1.2): the host is shared, so one run is noisy (direct p95 alone varied 16-25 ms).
+`--pin` gives `dwcore server` its own half of the CPUs and the load generator and upstream the other half;
+`--repeat N` runs N independent measurements; the gate passes only if EVERY run passes (the median is
+reported for information, never used to pass):
+
+    python bench/q4.py --pin --repeat 5
 """
 
 from __future__ import annotations
@@ -211,6 +220,55 @@ def rss_kib(pid: int) -> tuple[int, int]:
 
 # --------------------------------------------------------------------------- main
 
+def split_cpus() -> tuple[set[int], set[int]] | tuple[None, None]:
+    """(load generator + upstream CPUs, gateway CPUs), or (None, None) when fewer than 2 CPUs are usable."""
+    if not hasattr(os, "sched_getaffinity"):
+        raise SystemExit("ERROR: --pin needs Linux (os.sched_setaffinity)")
+    cpus = sorted(os.sched_getaffinity(0))
+    if len(cpus) < 2:
+        return None, None
+    half = len(cpus) // 2
+    return set(cpus[:half]), set(cpus[half:])
+
+
+def repeat_runs(args: argparse.Namespace) -> int:
+    """Run the benchmark `args.repeat` times in fresh processes; the gate needs every run to pass."""
+    argv = [a for a in sys.argv[1:] if not a.startswith("--repeat") and a != "--json"]
+    if "--repeat" in sys.argv:
+        i = sys.argv.index("--repeat")
+        argv = [a for j, a in enumerate(sys.argv[1:], 1) if j not in (i, i + 1) and a != "--json"]
+    runs = []
+    for _ in range(args.repeat):
+        done = subprocess.run([sys.executable, os.path.abspath(__file__), *argv, "--json"],
+                              capture_output=True, text=True)
+        try:
+            runs.append(json.loads(done.stdout))
+        except ValueError:
+            print(f"ERROR: run failed (exit {done.returncode}): {done.stderr.strip()[-500:]}", file=sys.stderr)
+            return 2
+    overheads = sorted(r["p95_overhead_ms"] for r in runs)
+    median = overheads[len(overheads) // 2] if len(overheads) % 2 else \
+        (overheads[len(overheads) // 2 - 1] + overheads[len(overheads) // 2]) / 2
+    peak = max(r["gateway_rss_peak_mib"] for r in runs)
+    errors = sum(r["gateway"]["errors"] + r["direct"]["errors"] for r in runs)
+    out = {
+        "benchmark": "Q4", "dwcore_version": runs[0]["dwcore_version"], "runs": len(runs),
+        "p95_overhead_ms_each": [r["p95_overhead_ms"] for r in runs],
+        "p95_overhead_ms_median": round(median, 2),
+        "direct_p95_ms_each": [r["direct"]["p95_ms"] for r in runs],
+        "gateway_rss_peak_mib": peak, "errors": errors, "pinned": runs[0].get("pinned"),
+    }
+    out["pass"] = {"p95_overhead_lt_50ms_every_run": overheads[-1] < P95_OVERHEAD_MS,
+                   "rss_lt_80mib": peak < RSS_LIMIT_MIB, "no_errors": errors == 0}
+    out["verdict"] = "PASS" if all(out["pass"].values()) else "FAIL"
+    if not args.json:
+        print(f"Q4 — {out['dwcore_version']} — {len(runs)} runs, p95 overhead each {out['p95_overhead_ms_each']} "
+              f"(every run < {P95_OVERHEAD_MS:.0f}), median {out['p95_overhead_ms_median']:.2f}, "
+              f"RSS peak {peak} MiB, errors {errors} — verdict: {out['verdict']}")
+    print(json.dumps(out, indent=None if not args.json else 2))
+    return 0 if out["verdict"] == "PASS" else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rounds", type=int, default=30, help="measured bursts per path")
@@ -221,8 +279,14 @@ def main() -> int:
     ap.add_argument("--max-connections-per-ip", type=int, default=None, help="passed to dwcore server")
     ap.add_argument("--dwcore", default=shutil.which("dwcore"))
     ap.add_argument("--json", action="store_true", help="print only the JSON result")
+    ap.add_argument("--pin", action="store_true",
+                    help="pin dwcore server to one half of the CPUs, load generator and upstream to the other")
+    ap.add_argument("--repeat", type=int, default=1, help="independent runs; the gate uses the median")
     ap.add_argument("--upstream-only", type=int, help=argparse.SUPPRESS)
     args = ap.parse_args()
+
+    if args.repeat > 1:
+        return repeat_runs(args)
 
     if args.upstream_only:
         run_upstream(args.upstream_only, args.upstream_delay_ms)
@@ -235,6 +299,9 @@ def main() -> int:
     procs: list[subprocess.Popen] = []
     try:
         up_port, gw_port = free_port(), free_port()
+        bench_cpus, gw_cpus = split_cpus() if args.pin else (None, None)
+        if bench_cpus:
+            os.sched_setaffinity(0, bench_cpus)  # load generator; inherited by the upstream process
         procs.append(subprocess.Popen(
             [sys.executable, os.path.abspath(__file__), "--upstream-only", str(up_port),
              "--upstream-delay-ms", str(args.upstream_delay_ms)]))
@@ -264,7 +331,8 @@ def main() -> int:
         if args.max_connections_per_ip:
             cmd += ["--max-connections-per-ip", str(args.max_connections_per_ip)]
         gw_log = (td / "gateway.log").open("w")
-        gw = subprocess.Popen(cmd, stdout=gw_log, stderr=subprocess.STDOUT)
+        pin_gw = (lambda: os.sched_setaffinity(0, gw_cpus)) if gw_cpus else None
+        gw = subprocess.Popen(cmd, stdout=gw_log, stderr=subprocess.STDOUT, preexec_fn=pin_gw)
         procs.append(gw)
         try:
             wait_port(gw_port)
@@ -318,7 +386,8 @@ def main() -> int:
             "requests_per_path": args.rounds * args.concurrency,
             "upstream_delay_ms": args.upstream_delay_ms,
             "max_concurrency": args.max_concurrency,
-        "max_connections_per_ip": args.max_connections_per_ip,
+            "max_connections_per_ip": args.max_connections_per_ip,
+            "pinned": {"bench": sorted(bench_cpus), "gateway": sorted(gw_cpus)} if gw_cpus else None,
         }
         for name in ("direct", "gateway"):
             lat = res[name]["lat"]

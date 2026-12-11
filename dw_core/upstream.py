@@ -4,9 +4,11 @@ Security properties:
 - `resolve_ref()` enforces permissions `0600` (no group/other bits) on `file:` secret files;
 - `UpstreamStdio` isolates environment to `ENV_ALLOWLIST` plus explicit policy `env` entries; bounded restart
   recovery on unexpected mid-session crash (max 2 restarts within 60s);
-- `UpstreamHttp` uses `ProxyHandler({})`, disables HTTP redirects, enforces TLS 1.2+ with full hostname
-  verification (supporting `tls_server_name`), isolates `ca_file` errors as `UpstreamError`, locks
-  `Mcp-Session-Id`, and handles HTTP 404 session expiration recovery once.
+- `UpstreamHttp` talks `http.client` directly (no environment proxy, redirects never followed), enforces TLS 1.2+
+  with full hostname verification (supporting `tls_server_name`), isolates `ca_file` errors as `UpstreamError`,
+  locks `Mcp-Session-Id`, and handles HTTP 404 session expiration recovery once. Connections are kept alive in a
+  small pool (V0.1.2): an idle connection the server has closed is discarded before use, and a `tools/call` is
+  never sent twice.
 """
 
 from __future__ import annotations
@@ -16,12 +18,13 @@ import itertools
 import json
 import os
 import queue
+import select
+import socket
 import ssl
 import subprocess
 import threading
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -292,9 +295,10 @@ class UpstreamStdio(_Upstream):
             self._close_proc_locked()
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
-        return None
+POOL_MAX_IDLE = 32  # idle keep-alive connections kept per upstream (>= expected concurrency)
+POOL_IDLE_S = 30.0  # an idle connection older than this is closed instead of reused
+_RETRYABLE_ON_REUSE = (http.client.RemoteDisconnected, ConnectionResetError, BrokenPipeError,
+                       ConnectionAbortedError, ssl.SSLEOFError)
 
 
 class _NamedTlsConnection(http.client.HTTPSConnection):
@@ -305,20 +309,54 @@ class _NamedTlsConnection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(self.sock, server_hostname=self.tls_name)
 
 
-class _NamedHttpsHandler(urllib.request.HTTPSHandler):
-    def __init__(self, context: ssl.SSLContext, name: str) -> None:
-        super().__init__(context=context)
-        self._name = name
+def _dropped(conn: http.client.HTTPConnection) -> bool:
+    """True if the peer closed (or wrote unsolicited bytes on) an idle keep-alive connection."""
+    sock = conn.sock
+    if sock is None:
+        return True
+    try:
+        if isinstance(sock, ssl.SSLSocket) and sock.pending():
+            return True
+        readable, _, _ = select.select([sock], [], [], 0)
+    except (OSError, ValueError):
+        return True
+    return bool(readable)
 
-    def https_open(self, req: urllib.request.Request) -> Any:
-        name = self._name
 
-        def factory(host: str, **kw: Any) -> _NamedTlsConnection:
-            conn = _NamedTlsConnection(host, **kw)
-            conn.tls_name = name
-            return conn
+class _PooledResponse:
+    """An `HTTPResponse` that gives its connection back to the pool once the body was read to the end."""
 
-        return self.do_open(factory, req, context=self._context)
+    def __init__(self, owner: UpstreamHttp, conn: http.client.HTTPConnection,
+                 resp: http.client.HTTPResponse) -> None:
+        self._owner = owner
+        self._conn = conn
+        self._resp = resp
+        self.status = resp.status
+        self.headers = resp.headers
+
+    def read(self, amt: int | None = None) -> bytes:
+        return self._resp.read(amt)
+
+    def readline(self, limit: int = -1) -> bytes:
+        return self._resp.readline(limit)
+
+    def close(self) -> None:
+        conn, self._conn = self._conn, None
+        if conn is None:
+            return
+        # Reusable only if the body was read to the end (or is empty) and keep-alive was agreed.
+        reusable = (self._resp.isclosed() or self._resp.length == 0) and not self._resp.will_close
+        self._resp.close()
+        if reusable:
+            self._owner._release(conn)
+        else:
+            conn.close()
+
+    def __enter__(self) -> _PooledResponse:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
 
 class UpstreamHttp(_Upstream):
@@ -338,22 +376,82 @@ class UpstreamHttp(_Upstream):
         self._token = token
         self.session: str | None = None
         self._session_lock = threading.Lock()
+        parts = urllib.parse.urlsplit(url)
+        try:
+            port = parts.port
+        except ValueError:
+            raise UpstreamError(f"[{name}] invalid upstream URL port") from None
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise UpstreamError(f"[{name}] invalid upstream URL")
         context: ssl.SSLContext | None = None
-        if url.startswith("https://"):
+        if parts.scheme == "https":
             try:
                 context = ssl.create_default_context(cafile=ca_file)
                 context.minimum_version = ssl.TLSVersion.TLSv1_2
                 context.options |= ssl.OP_NO_COMPRESSION
             except (OSError, ssl.SSLError) as exc:
                 raise UpstreamError(f"[{name}] invalid TLS / ca_file configuration: {exc}") from None
-        handlers: list[Any] = [urllib.request.ProxyHandler({}), _NoRedirect()]
-        if context is not None:
-            handlers.append(
-                _NamedHttpsHandler(context, tls_server_name)
-                if tls_server_name
-                else urllib.request.HTTPSHandler(context=context)
-            )
-        self._opener = urllib.request.build_opener(*handlers)
+        self._scheme = parts.scheme
+        self._host = parts.hostname
+        self._port = port
+        self._target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        self._context = context
+        self._tls_name = tls_server_name
+        self._idle: deque[tuple[http.client.HTTPConnection, float]] = deque()
+        self._pool_lock = threading.Lock()
+
+    # ------------------------------------------------------------------ connection pool
+    def _new_conn(self) -> http.client.HTTPConnection:
+        if self._scheme == "http":
+            return http.client.HTTPConnection(self._host, self._port, timeout=self.timeout_s)
+        if self._tls_name:
+            conn = _NamedTlsConnection(self._host, self._port, timeout=self.timeout_s, context=self._context)
+            conn.tls_name = self._tls_name
+            return conn
+        return http.client.HTTPSConnection(self._host, self._port, timeout=self.timeout_s, context=self._context)
+
+    @staticmethod
+    def _quick_ack(conn: http.client.HTTPConnection) -> None:
+        """Acknowledge the response's first segment at once (Linux `TCP_QUICKACK`).
+
+        Many MCP servers (Python `http.server` among them) write headers and body separately without
+        `TCP_NODELAY`: on a kept-alive connection, Nagle then holds the body until our delayed ACK, ~40 ms per
+        call (measured on DW Core, 2026-12-11). `TCP_NODELAY` on our side covers our own writes.
+        """
+        sock = conn.sock
+        if sock is None:
+            return
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            if hasattr(socket, "TCP_QUICKACK"):
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_QUICKACK, 1)
+        except OSError:
+            pass
+
+    def _acquire(self) -> tuple[http.client.HTTPConnection, bool]:
+        now = time.monotonic()
+        while True:
+            with self._pool_lock:
+                if not self._idle:
+                    break
+                conn, since = self._idle.pop()  # most recently used first
+            if now - since <= POOL_IDLE_S and not _dropped(conn):  # checked outside the lock
+                return conn, True
+            conn.close()
+        return self._new_conn(), False
+
+    def _release(self, conn: http.client.HTTPConnection) -> None:
+        with self._pool_lock:
+            if len(self._idle) < POOL_MAX_IDLE:
+                self._idle.append((conn, time.monotonic()))
+                return
+        conn.close()
+
+    def close(self) -> None:
+        with self._pool_lock:
+            idle, self._idle = list(self._idle), deque()
+        for conn, _ in idle:
+            conn.close()
 
     def start(self) -> None:
         self._initialize()
@@ -371,25 +469,46 @@ class UpstreamHttp(_Upstream):
                 h["Mcp-Session-Id"] = self.session
         return h
 
+    def _send(self, body: bytes, headers: dict[str, str], *, replayable: bool) -> tuple[Any, Any]:
+        """POST once; on a reused connection the peer dropped meanwhile, retry on a new one only if `replayable`."""
+        while True:
+            conn, reused = self._acquire()
+            try:
+                conn.request("POST", self._target, body=body, headers=headers)
+                self._quick_ack(conn)  # re-armed per request: the kernel leaves quick-ACK mode on its own
+                return conn, conn.getresponse()
+            except _RETRYABLE_ON_REUSE:
+                conn.close()
+                if reused and replayable:
+                    continue
+                raise
+            except BaseException:
+                conn.close()
+                raise
+
     def _post(self, message: dict[str, Any]) -> tuple[int, str, Any]:
         body = json.dumps(message, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(self.url, data=body, headers=self._headers(), method="POST")
+        headers = self._headers()
+        headers["User-Agent"] = f"dw-core/{__version__}"
+        # Never replay a tool call: the upstream may have executed it before dropping the connection.
+        replayable = message.get("method") != "tools/call"
         try:
-            resp = self._opener.open(req, timeout=self.timeout_s)
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404 and message.get("method") != "initialize":
-                raise _SessionExpiredError(f"[{self.name}] HTTP 404 session expired") from None
-            hint = " (missing, invalid, or insufficient token)" if exc.code in (401, 403) else ""
-            raise UpstreamError(f"[{self.name}] HTTP {exc.code}{hint}") from None
-        except (urllib.error.URLError, OSError) as exc:
-            reason = getattr(exc, "reason", exc)
-            raise UpstreamError(f"[{self.name}] unreachable: {str(reason)[:200]}") from None
-        session = resp.headers.get("Mcp-Session-Id")
+            conn, raw = self._send(body, headers, replayable=replayable)
+        except (OSError, http.client.HTTPException) as exc:
+            raise UpstreamError(f"[{self.name}] unreachable: {str(exc)[:200]}") from None
+        resp = _PooledResponse(self, conn, raw)
+        if not 200 <= raw.status < 300:
+            resp.close()  # the body is not read: reused only if it was empty
+            if raw.status == 404 and message.get("method") != "initialize":
+                raise _SessionExpiredError(f"[{self.name}] HTTP 404 session expired")
+            hint = " (missing, invalid, or insufficient token)" if raw.status in (401, 403) else ""
+            raise UpstreamError(f"[{self.name}] HTTP {raw.status}{hint}")
+        session = raw.headers.get("Mcp-Session-Id")
         if session and message.get("method") == "initialize":
             with self._session_lock:
                 self.session = session[:256]
-        ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        return resp.status, ctype, resp
+        ctype = (raw.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        return raw.status, ctype, resp
 
     def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         try:

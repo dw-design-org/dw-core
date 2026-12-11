@@ -29,6 +29,13 @@ from dw_core.registry import PINNED, QUARANTINED, Registry
 from dw_core.upstream import UpstreamError
 
 
+# `dwcore server` sizing (V0.1.2): the Q4 contract is 20 concurrent tool calls, possibly from one agent host or
+# from behind one reverse proxy. dw-mcp-guard's own defaults (8 executions, 16 connections per IP) answered
+# 4 of 20 such calls with HTTP 503; they stay unchanged for other dw-mcp-guard servers.
+SERVER_MAX_CONCURRENCY = 20
+SERVER_MAX_CONNECTIONS_PER_IP = 32
+
+
 def _default_ledger() -> Path:
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
     return base / "dw-core" / "ledger.sqlite3"
@@ -711,8 +718,10 @@ def build_parser() -> argparse.ArgumentParser:
     hs.add_argument("--trusted-proxies", default="")
     hs.add_argument("--ledger", default=str(_default_ledger()))
     hs.add_argument("--operator", default="the administrator")
-    hs.add_argument("--max-concurrency", type=int, default=None, help="Max concurrent in-flight HTTP MCP executions")
-    hs.add_argument("--max-connections-per-ip", type=int, default=None, help="Max simultaneous HTTP connections per client IP")
+    hs.add_argument("--max-concurrency", type=int, default=SERVER_MAX_CONCURRENCY,
+                    help=f"Max concurrent in-flight HTTP MCP executions (default {SERVER_MAX_CONCURRENCY})")
+    hs.add_argument("--max-connections-per-ip", type=int, default=SERVER_MAX_CONNECTIONS_PER_IP,
+                    help=f"Max simultaneous HTTP connections per client IP (default {SERVER_MAX_CONNECTIONS_PER_IP})")
     hs.set_defaults(fn=_cmd_server)
 
     wr = sub.add_parser("wrap", help="Zero-config stdio wrapper around a single MCP command")

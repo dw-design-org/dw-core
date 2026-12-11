@@ -12,11 +12,14 @@ import getpass
 import hashlib
 import json
 import os
+import queue
 import re
 import secrets
 import sqlite3
+import stat
 import threading
 import time
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +27,7 @@ REQUEST_TTL_S = 3600
 EXECUTION_TTL_S = 600
 MAX_STORED_ARGUMENTS = 32_768
 GENESIS_HASH = "0" * 64
+_GROUP_COMMIT_MAX = 256  # events per group-commit transaction
 
 PENDING, APPROVED, DENIED, EXECUTED, EXPIRED = "pending", "approved", "denied", "executed", "expired"
 _REQ_MAC_RE = re.compile(r"\s*\[req_mac=([0-9a-f]{24})\]$")
@@ -157,12 +161,12 @@ def _ensure_private_files(db_path: str) -> None:
     if db_path == ":memory:":
         return
     for suffix in ("", "-wal", "-shm"):
-        p = Path(f"{db_path}{suffix}")
-        if p.exists():
-            try:
+        p = f"{db_path}{suffix}"
+        try:
+            if stat.S_IMODE(os.stat(p).st_mode) != 0o600:  # one stat per file; chmod only when needed
                 os.chmod(p, 0o600)
-            except OSError:
-                pass
+        except OSError:
+            pass
 
 
 class Ledger:
@@ -177,6 +181,11 @@ class Ledger:
                 pass
         self._conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None, timeout=10)
         self._lock = threading.Lock()
+        # Group commit (see `append_event`): one writer thread, started on the first event.
+        self._queue: queue.SimpleQueue[tuple[dict[str, Any], Future[int]] | None] = queue.SimpleQueue()
+        self._writer: threading.Thread | None = None
+        self._writer_state_lock = threading.Lock()
+        self._closed = False
         with self._lock:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=FULL")
@@ -267,31 +276,94 @@ class Ledger:
         duration_ms: int | None = None,
         request_id: str | None = None,
     ) -> int:
-        with self._lock:
-            self._conn.execute("BEGIN IMMEDIATE")
-            try:
-                seq = self._append_event_locked(
-                    event_type=event_type,
-                    client=client,
-                    server=server,
-                    tool=tool,
-                    tool_class=tool_class,
-                    decision=decision,
-                    status=status,
-                    reason=reason,
-                    fingerprint=fingerprint,
-                    arg_keys=arg_keys,
-                    policy_hash=policy_hash,
-                    call_id=call_id,
-                    duration_ms=duration_ms,
-                    request_id=request_id,
-                )
-                self._conn.execute("COMMIT")
-            except BaseException:
-                self._conn.execute("ROLLBACK")
-                raise
-        _ensure_private_files(self.path)
-        return seq
+        """Append one chained event and return its `seq` once it is durably committed.
+
+        Group commit: concurrent callers hand their event to a single writer thread, which appends every
+        queued event in one `BEGIN IMMEDIATE` transaction (one `SAVEPOINT` per event, so a failing event
+        rolls back alone) and commits once. Guarantees are unchanged: chain order is the order events are
+        appended, `synchronous=FULL` still applies, and this call returns only after the COMMIT.
+        """
+        event = {
+            "event_type": event_type,
+            "client": client,
+            "server": server,
+            "tool": tool,
+            "tool_class": tool_class,
+            "decision": decision,
+            "status": status,
+            "reason": reason,
+            "fingerprint": fingerprint,
+            "arg_keys": list(arg_keys),
+            "policy_hash": policy_hash,
+            "call_id": call_id,
+            "duration_ms": duration_ms,
+            "request_id": request_id,
+        }
+        fut: Future[int] = Future()
+        with self._writer_state_lock:
+            if self._closed:
+                raise RuntimeError("ledger is closed")
+            if self._writer is None or not self._writer.is_alive():
+                self._writer = threading.Thread(target=self._writer_loop, name="dw-ledger-writer", daemon=True)
+                self._writer.start()
+            self._queue.put((event, fut))
+        return fut.result()
+
+    def _writer_loop(self) -> None:
+        while True:
+            first = self._queue.get()
+            if first is None:
+                return
+            batch = [first]
+            stop = False
+            while len(batch) < _GROUP_COMMIT_MAX:
+                try:
+                    item = self._queue.get_nowait()
+                except queue.Empty:
+                    break
+                if item is None:
+                    stop = True
+                    break
+                batch.append(item)
+            self._commit_batch(batch)
+            if stop:
+                return
+
+    def _commit_batch(self, batch: list[tuple[dict[str, Any], Future[int]]]) -> None:
+        results: list[tuple[Future[int], int | None, BaseException | None]] = []
+        try:
+            with self._lock:
+                self._conn.execute("BEGIN IMMEDIATE")
+                try:
+                    for event, fut in batch:
+                        self._conn.execute("SAVEPOINT dw_event")
+                        try:
+                            seq = self._append_event_locked(**event)
+                        except Exception as exc:  # noqa: BLE001 - reported to that caller only
+                            self._conn.execute("ROLLBACK TO dw_event")
+                            self._conn.execute("RELEASE dw_event")
+                            results.append((fut, None, exc))
+                        else:
+                            self._conn.execute("RELEASE dw_event")
+                            results.append((fut, seq, None))
+                    self._conn.execute("COMMIT")
+                except BaseException:
+                    self._conn.execute("ROLLBACK")
+                    raise
+        except BaseException as exc:  # noqa: BLE001 - nothing was committed: every caller of the batch fails
+            for _event, fut in batch:
+                if not fut.done():
+                    fut.set_exception(exc)
+            return
+        try:  # committed: a permission fix-up failing here must not make callers believe the events are lost
+            _ensure_private_files(self.path)
+        except Exception:  # noqa: BLE001
+            pass
+        for fut, seq, err in results:
+            if err is not None:
+                fut.set_exception(err)
+            else:
+                fut.set_result(int(seq))  # type: ignore[arg-type]
 
     def record_auth_event(self, *, account: str, status: str, client_ip: str, detail: str = "") -> int:
         return self.append_event(
@@ -839,6 +911,13 @@ class Ledger:
             )
 
     def close(self) -> None:
+        with self._writer_state_lock:
+            self._closed = True
+            writer = self._writer
+            if writer is not None and writer.is_alive():
+                self._queue.put(None)  # after every queued event: they are all committed first
+        if writer is not None:
+            writer.join()
         with self._lock:
             self._conn.close()
         _ensure_private_files(self.path)
