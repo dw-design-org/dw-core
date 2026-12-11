@@ -1,0 +1,72 @@
+=================== A. dw-mcp-core==0.1.1, then dw-core==0.0.3
+-- pip list (dw*)
+dw-core            0.0.3
+dw-mcp-core        0.1.1
+dw-mcp-guard       1.3.5
+-- import dw_core
+/usr/local/lib/python3.13/site-packages/dw_core/__init__.py
+__version__ = None
+['__about__.py', '__init__.py', '__main__.py', 'approve_ui.py', 'cli.py', 'config.py', 'decorators.py', 'dirs.py', 'guard.py', 'ledger.py', 'log.py', 'models.py', 'notify.py', 'onboarding.py', 'plugins.py', 'policy.py', 'proxy.py', 'registry.py', 'schema.py', 'upstream.py', 'util.py']
+-- import dw_core.cli / dw_core.models
+dw_core.cli FAIL
+dw_core.models OK
+-- dwcore version
+ImportError: cannot import name '__version__' from 'dw_core' (/usr/local/lib/python3.13/site-packages/dw_core/__init__.py)
+-- dwcore e2e (q4 smoke)
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/usr/local/bin/dwcore', 'token', 'create', 'q4-00', '--tokens', '/tmp/dwcore-q4-2b9v3zbx/tokens.json']' returned non-zero exit status 1.
+-- pip check
+No broken requirements found.
+=================== B. dw-core==0.0.3, then dw-mcp-core==0.1.1
+-- pip list (dw*)
+dw-core            0.0.3
+dw-mcp-core        0.1.1
+dw-mcp-guard       1.3.5
+-- import dw_core
+/usr/local/lib/python3.13/site-packages/dw_core/__init__.py
+__version__ = 0.1.1
+['__about__.py', '__init__.py', '__main__.py', 'approve_ui.py', 'cli.py', 'config.py', 'decorators.py', 'dirs.py', 'guard.py', 'ledger.py', 'log.py', 'models.py', 'notify.py', 'onboarding.py', 'plugins.py', 'policy.py', 'proxy.py', 'registry.py', 'schema.py', 'upstream.py', 'util.py']
+-- import dw_core.cli / dw_core.models
+dw_core.cli OK
+dw_core.models OK
+-- dwcore version
+dw-core 0.1.1 (dw-mcp-guard 1.3.5)
+-- dwcore e2e (q4 smoke)
+  "verdict": "PASS"
+-- pip check
+No broken requirements found.
+=================== C. A, then pip uninstall dw-core
+-- pip list (dw*)
+dw-mcp-core        0.1.1
+dw-mcp-guard       1.3.5
+-- import dw_core
+TypeError: expected str, bytes or os.PathLike object, not NoneType
+None
+__version__ = None
+-- import dw_core.cli / dw_core.models
+dw_core.cli FAIL
+dw_core.models FAIL
+-- dwcore version
+ImportError: cannot import name '__version__' from 'dw_core' (unknown location)
+-- dwcore e2e (q4 smoke)
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/usr/local/bin/dwcore', 'token', 'create', 'q4-00', '--tokens', '/tmp/dwcore-q4-r4dm8wr3/tokens.json']' returned non-zero exit status 1.
+-- pip check
+No broken requirements found.
+=================== D. dw-mcp-core==0.1.1 alone (control)
+-- pip list (dw*)
+dw-mcp-core  0.1.1
+dw-mcp-guard 1.3.5
+-- import dw_core
+/usr/local/lib/python3.13/site-packages/dw_core/__init__.py
+__version__ = 0.1.1
+['__init__.py', '__main__.py', 'approve_ui.py', 'cli.py', 'guard.py', 'ledger.py', 'notify.py', 'onboarding.py', 'plugins.py', 'policy.py', 'proxy.py', 'registry.py', 'upstream.py']
+-- import dw_core.cli / dw_core.models
+dw_core.cli OK
+dw_core.models FAIL
+-- dwcore version
+dw-core 0.1.1 (dw-mcp-guard 1.3.5)
+-- dwcore e2e (q4 smoke)
+  "verdict": "PASS"
+-- pip check
+No broken requirements found.
