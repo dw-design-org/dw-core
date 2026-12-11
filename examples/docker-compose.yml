@@ -7,7 +7,7 @@ services:
   dw-gateway:
     build:
       context: ..
-    image: ghcr.io/dw-design-org/dw-core:0.1.1
+    image: ghcr.io/dw-design-org/dw-core:0.1.2
     command:
       - server
       - /etc/dw-core/policy.toml
@@ -38,7 +38,7 @@ services:
       - ALL
 
   dw-approve-ui:
-    image: ghcr.io/dw-design-org/dw-core:0.1.1
+    image: ghcr.io/dw-design-org/dw-core:0.1.2
     depends_on:
       - dw-gateway
     command:

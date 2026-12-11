@@ -5,10 +5,10 @@
     <img src="https://img.shields.io/github/actions/workflow/status/dw-design-org/dw-core/ci.yml?branch=main&style=flat-square&label=CI&color=C6FF3D&labelColor=0B0C0D" alt="CI Status"/>
   </a>
   <a href="https://pypi.org/project/dw-mcp-core/">
-    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.1-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core 0.1.1"/>
+    <img src="https://img.shields.io/badge/PyPI-dw--mcp--core%200.1.2-C6FF3D?style=flat-square&labelColor=0B0C0D" alt="PyPI dw-mcp-core 0.1.2"/>
   </a>
   <a href="https://github.com/dw-design-org/dw-core/pkgs/container/dw-core">
-    <img src="https://img.shields.io/badge/GHCR-0.1.1-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="GHCR Image 0.1.1"/>
+    <img src="https://img.shields.io/badge/GHCR-0.1.2-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="GHCR Image 0.1.2"/>
   </a>
   <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-FFFFFF?style=flat-square&labelColor=0B0C0D" alt="Python 3.11 to 3.14"/>
   <img src="https://img.shields.io/badge/status-V0.1%20Alpha-FFB547?style=flat-square&labelColor=0B0C0D" alt="Status V0.1 Alpha"/>
@@ -115,12 +115,12 @@ OK: verified 18 event(s)
 
 ```bash
 # Install from PyPI (distribution `dw-mcp-core` provides CLI `dwcore` and import `dw_core`)
-pipx install dw-mcp-core==0.1.1        # isolated environment (recommended)
+pipx install dw-mcp-core==0.1.2        # isolated environment (recommended)
 # or, inside a dedicated virtual environment:
-pip install dw-mcp-core==0.1.1
+pip install dw-mcp-core==0.1.2
 
 # Or run the attested container image from GHCR
-docker run --rm ghcr.io/dw-design-org/dw-core:0.1.1 version
+docker run --rm ghcr.io/dw-design-org/dw-core:0.1.2 version
 ```
 
 > [!WARNING]
@@ -186,14 +186,14 @@ Detailed architecture, native GitHub Mermaid sequence/state diagrams, and deploy
 | [**HITL & Resilience**](docs/hitl-and-resilience.md) | Full HITL sequence diagram (suspend, bind, approve, replay, 1-shot consume, deny/expire), indeterminate execution & post-dispatch audit failures |
 | [**Registry & Flight Recorder**](docs/registry-and-ledger.md) | Registry pinning state machine (`PINNED` / `QUARANTINED`), SQLite hash-chain structure, external anchor scope |
 | [**Shadow Mode & Policy Replay**](docs/shadow-and-replay.md) | Prospective Shadow vs. retrospective Replay workflow, side-effect boundaries, `call_id` deduplication |
-| [**Security Assurance & Threat Model**](docs/security-assurance.md) | Trust boundaries, guarantees matrix mapped to 51 automated tests, adversarial dogfooding methodology, V0.1 trade-offs |
+| [**Security Assurance & Threat Model**](docs/security-assurance.md) | Trust boundaries, guarantees matrix mapped to 66 automated tests, adversarial dogfooding methodology, V0.1 trade-offs |
 | [**Integration Guide**](docs/integration-guide.md) | Claude, Cursor, Streamable HTTPS behind reverse proxies, Docker Compose, `systemd`, custom hooks |
 
 ---
 
 ## Supply Chain & Build Provenance
 
-Official `dw-mcp-core` PyPI distributions (`0.1.1`) and `ghcr.io/dw-design-org/dw-core` container images are built in GitHub Actions via **PyPI Trusted Publishing (OIDC)** and signed with **GitHub Artifact Build Provenance Attestations** (`actions/attest-build-provenance@v2`).
+Official `dw-mcp-core` PyPI distributions (`0.1.2`) and `ghcr.io/dw-design-org/dw-core` container images are built in GitHub Actions via **PyPI Trusted Publishing (OIDC)** and signed with **GitHub Artifact Build Provenance Attestations** (`actions/attest-build-provenance@v2`).
 
 Build provenance verifies *where and how* an artifact was built from this repository; it is **not** a third-party security certification. See [Security Assurance](docs/security-assurance.md) for what is verified by tests versus what depends on host deployment controls.
 
@@ -202,7 +202,7 @@ Build provenance verifies *where and how* an artifact was built from this reposi
 ## Known V0.1 Alpha Limits
 
 > [!WARNING]
-> **DW Core `0.1.1` is an Alpha release.** Review these documented boundaries before deploying against production systems.
+> **DW Core `0.1.2` is an Alpha release.** Review these documented boundaries before deploying against production systems.
 
 | Area | Documented V0.1 Alpha Boundary |
 |---|---|
@@ -217,7 +217,7 @@ Build provenance verifies *where and how* an artifact was built from this reposi
 
 ## Companion Library, Contributing & License
 
-- **Security Runtime Kernel**: [**dw-mcp-guard**](https://github.com/dw-design-org/dw-mcp-guard) (`>= 1.3.5`, zero external dependencies).
+- **Security Runtime Kernel**: [**dw-mcp-guard**](https://github.com/dw-design-org/dw-mcp-guard) (`>= 1.3.6`, zero external dependencies).
 - **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 - **Vulnerability Reporting & Trust Model**: See [SECURITY.md](SECURITY.md) (use GitHub Private Vulnerability Reporting).
 - **License**: **Apache-2.0** — see [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Integration & Deployment Guide
 
-This guide shows how to connect **DW Core** (`0.1.1`) to common MCP clients and deploy it securely in local or containerized environments.
+This guide shows how to connect **DW Core** (`0.1.2`) to common MCP clients and deploy it securely in local or containerized environments.
 
 > **Back to overview**: [README](../README.md) · **Example files**: [`examples/`](../examples/)
 
@@ -95,7 +95,7 @@ dwcore notify test --webhook-url https://hooks.internal.example/dw-approve \
 
 ## 3. Containers & `systemd`
 
-- **Docker Compose**: See [`examples/docker-compose.yml`](../examples/docker-compose.yml) (uses `ghcr.io/dw-design-org/dw-core:0.1.1` with `read_only: true`, `no-new-privileges:true`, and `cap_drop: [ALL]`).
+- **Docker Compose**: See [`examples/docker-compose.yml`](../examples/docker-compose.yml) (uses `ghcr.io/dw-design-org/dw-core:0.1.2` with `read_only: true`, `no-new-privileges:true`, and `cap_drop: [ALL]`).
 - **`systemd` service**: See [`examples/dw-approve.service`](../examples/dw-approve.service) for running `dwcore approve-ui run` as a dedicated service user.
 - **Example TOML policy**: See [`examples/policy-example.toml`](../examples/policy-example.toml) for `stdio` + `http` servers, `untrusted_output = true`, `enable_pii_redaction = true`, and role-scoped `approval` rules.
 

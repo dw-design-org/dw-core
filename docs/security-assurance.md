@@ -1,6 +1,6 @@
 # Security Assurance & Threat Model
 
-This document details DW Core's trust boundaries, verified guarantees mapped directly to automated tests, engineering validation methodology, and the exact boundaries of V0.1 Alpha (`dw-mcp-core` `0.1.1`).
+This document details DW Core's trust boundaries, verified guarantees mapped directly to automated tests, engineering validation methodology, and the exact boundaries of V0.1 Alpha (`dw-mcp-core` `0.1.2`).
 
 > **Back to overview**: [README](../README.md) · **Policy**: [SECURITY.md](../SECURITY.md)
 
@@ -23,7 +23,7 @@ DW Core operates as a deterministic mediation boundary inside the host OS accoun
 
 ## Verified Guarantees Matrix
 
-Every claim below maps to deterministic automated tests shipped in this repository (`51` unit & integration tests in `dw-core`, backed by `90` tests in `dw-mcp-guard`):
+Every claim below maps to deterministic automated tests shipped in this repository (`66` unit & integration tests in `dw-core`, backed by `96` tests in `dw-mcp-guard`):
 
 | Security Property | Enforcing Module | Automated Verification (`tests/`) |
 |---|---|---|
