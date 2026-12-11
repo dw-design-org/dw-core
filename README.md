@@ -115,14 +115,21 @@ OK: verified 18 event(s)
 
 ```bash
 # Install from PyPI (distribution `dw-mcp-core` provides CLI `dwcore` and import `dw_core`)
+pipx install dw-mcp-core==0.1.1        # isolated environment (recommended)
+# or, inside a dedicated virtual environment:
 pip install dw-mcp-core==0.1.1
 
 # Or run the attested container image from GHCR
 docker run --rm ghcr.io/dw-design-org/dw-core:0.1.1 version
 ```
 
-> [!NOTE]
-> **Package naming**: Install from PyPI using `pip install dw-mcp-core`. An unrelated PyPI package named `dw-core` belongs to a different project and also uses a `dw_core` module namespace — do not install both into the same Python environment.
+> [!WARNING]
+> **Package name collision**: install `dw-mcp-core`, never `dw-core`. The unrelated PyPI package `dw-core` (another project) also ships a top-level `dw_core` module. Both write into the same `site-packages/dw_core/` directory and pip reports no conflict (`pip check` stays silent):
+>
+> - installing `dw-core` after `dw-mcp-core` breaks `dwcore` (`ImportError: cannot import name __version__ from dw_core`);
+> - uninstalling `dw-core` afterwards removes shared files and leaves `dwcore` broken.
+>
+> Keep DW Core in its own environment (`pipx` or a dedicated venv). If `dwcore` fails with the error above, run `pip uninstall -y dw-core dw-mcp-core` then `pip install dw-mcp-core`. Reproduce with [`bench/pypi_collision.sh`](bench/pypi_collision.sh); results in [`bench/RESULTS.md`](bench/RESULTS.md).
 
 ---
 
