@@ -6,7 +6,7 @@
 #   sh bench/pypi_collision.sh            # needs docker and python:3.13-alpine
 set -u
 IMAGE="${IMAGE:-python:3.13-alpine}"
-OURS="${OURS:-dw-mcp-core==0.1.1}"
+OURS="${OURS:-dw-mcp-core==0.1.2}"
 THEIRS="${THEIRS:-dw-core==0.0.3}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 

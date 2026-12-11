@@ -17,7 +17,7 @@ Stdlib only. Requires `dwcore` (dw-mcp-core) on PATH, Linux (/proc).
     python bench/q4.py                 # 30 measured bursts of 20
     python bench/q4.py --rounds 50 --json
 
-dw-mcp-guard 1.3.5 defaults to 8 concurrent executions (2 s slot wait) and 16
+dw-mcp-guard (1.3.5+) defaults to 8 concurrent executions (2 s slot wait) and 16
 connections per client IP: 20 simultaneous calls from one IP (here loopback)
 then get HTTP 503 "Server busy". To measure the Q4 target itself:
 

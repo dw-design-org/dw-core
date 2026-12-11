@@ -1,6 +1,6 @@
 # Architecture & Complete Call Path
 
-**DW Core** (`dw-mcp-core` `0.1.1`) is a sovereign, self-hosted governance gateway sitting between MCP-compatible AI clients and upstream MCP servers. It is **not** an LLM, **not** an agent orchestrator, and **not** a passive pass-through proxy.
+**DW Core** (`dw-mcp-core` `0.1.2`) is a sovereign, self-hosted governance gateway sitting between MCP-compatible AI clients and upstream MCP servers. It is **not** an LLM, **not** an agent orchestrator, and **not** a passive pass-through proxy.
 
 > **Back to overview**: [README](../README.md) · **Next**: [HITL & Resilience](hitl-and-resilience.md)
 
@@ -99,7 +99,7 @@ flowchart TD
 
 ## Core Architectural Decisions
 
-- **Technical Sobriety (`ADR-02 / ADR-30`)**: `dw-core` runtime imports **only** the Python `>= 3.11` standard library and `dw-mcp-guard >= 1.3.5` (verified by `tests/test_adr02_stdlib.py`). No `pydantic`, `fastapi`, `sqlalchemy`, or `cryptography` dependencies exist in the core runtime path.
+- **Technical Sobriety (`ADR-02 / ADR-30`)**: `dw-core` runtime imports **only** the Python `>= 3.11` standard library and `dw-mcp-guard >= 1.3.6` (verified by `tests/test_adr02_stdlib.py`). No `pydantic`, `fastapi`, `sqlalchemy`, or `cryptography` dependencies exist in the core runtime path.
 - **Extension Hooks (`dw_core.hooks`)**: Optional enterprise integrations (custom `BeforeCallHook`, `AfterCallHook`, or `EventSink`) load strictly via standard-library `importlib.metadata.entry_points(group="dw_core.hooks")` (`dw_core/plugins.py`).
 - **Dual-Era MCP Protocol Support**: Inherited from `dw-mcp-guard`, supporting stateful `initialize` revisions (`2024-11-05` to `2025-06-18`) as well as stateless `2026-07-28` (`_meta`, SSE progress, stream cancellation), plus `text-only` and `dual` (`content` + `structuredContent` `oneOf` envelope) response modes.
 - **No Literal Upstream Secrets**: `dw_core.policy` rejects literal secrets in TOML (`credentials` / `env`). Upstreams receive only explicit `env:VAR` or `chmod 0600` `file:/path` references, while stdio subprocesses inherit only a restricted environment allowlist.
